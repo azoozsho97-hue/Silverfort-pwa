@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Silver Fort — نظام الصندوق والتحويلات المالية</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --card-light: #1b2844;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --success: #22c55e;
+      --whatsapp: #25d366;
+      --danger: #ef4444;
+      --border: #263554;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      background: linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .container { max-width: 940px; margin: 0 auto; }
+
+    /* الواجهة الأساسية الثابتة */
+    .brand-hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .brand-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand-identity {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-mark {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: 0.2px;
+    }
+    .brand-subtitle {
+      margin: 3px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .session-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    /* شريط دلالات التحويلات المالية الثابت */
+    .transfer-indicators {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .indicator-chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .indicator-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .icon-in { background: rgba(34, 197, 94, 0.14); color: var(--success); }
+    .icon-out { background: rgba(239, 68, 68, 0.14); color: var(--danger); }
+    .icon-fx { background: rgba(251, 191, 36, 0.14); color: var(--gold); }
+    .icon-sync { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+    .indicator-label { font-size: 0.76rem; color: var(--muted); }
+    .indicator-val { font-size: 0.9rem; font-weight: 700; color: #f1f5f9; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 { margin-top: 0; font-size: 1.05rem; color: #e2e8f0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 5px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    button, .btn-link {
+      background: var(--accent);
+      color: #0b1120;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.92rem;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button.secondary, .btn-link.secondary { background: var(--card-light); color: var(--text); border: 1px solid var(--border); }
+    button.success { background: var(--success); color: #052e16; }
+    button.gold { background: var(--gold); color: #1e1b05; }
+    .btn-whatsapp { background: var(--whatsapp); color: #052e16; }
+    button.btn-sm, .btn-link.btn-sm { padding: 6px 10px; font-size: 0.82rem; border-radius: 8px; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .msg { margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
+    .msg.ok { color: var(--success); }
+    .msg.err { color: var(--danger); }
+    .hidden { display: none !important; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: right; }
+    th { color: var(--muted); font-weight: 600; }
+    .tx-in { color: var(--success); font-weight: 700; }
+    .tx-out { color: var(--danger); font-weight: 700; }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .stat-box .val { font-size: 1.4rem; font-weight: 800; color: var(--success); margin-top: 4px; }
+    .reconcile-badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.16);
+      color: var(--success);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .reconcile-warn {
+      background: rgba(251, 191, 36, 0.16);
+      color: var(--gold);
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+    #appVersionBadge {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 12px 0 4px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <!-- الواجهة الأساسية الثابتة للبرنامج ودلالات التحويلات المالية -->
+  <header class="brand-hero" id="fixedBrandHeader">
+    <div class="brand-top">
+      <div class="brand-identity">
+        <div class="brand-mark" aria-hidden="true">SF</div>
+        <div>
+          <h1 class="brand-title" id="fixedBrandName">Silver Fort — نظام الصندوق والتحويلات المالية</h1>
+          <p class="brand-subtitle" id="fixedBrandSubtitle">إدارة المحافظ، الإيداعات والسحوبات، وحركات التحويل المالي الموثقة</p>
+        </div>
+      </div>
+      <div class="session-controls">
+        <span class="badge" id="sessionRoleBadge">غير مسجل</span>
+        <button class="secondary hidden" id="logoutBtn" onclick="logoutSession()">تسجيل خروج</button>
+      </div>
+    </div>
+
+    <div class="transfer-indicators" aria-label="دلالات التحويلات المالية">
+      <div class="indicator-chip">
+        <div class="indicator-icon icon-in">↓</div>
+        <div>
+          <div class="indicator-label" id="kpiDepositLabel">إيداع / وارد مالي</div>
+          <div class="indicator-val" id="kpiDeposits">0 $</div>
+        </div>
+      </div>
+      <div class="indicator-chip">
+        <div class="indicator-icon icon-out">↑</div>
+        <div>
+          <div class="indicator-label" id="kpiWithdrawLabel">سحب / صادر مالي</div>
+          <div class="indicator-val" id="kpiWithdraws">0 $</div>
+        </div>
+      </div>
+      <!-- هذا المؤشر خاص بالإدارة فقط ولا يظهر للعملاء -->
+      <div class="indicator-chip hidden" id="adminTotalClientsChip">
+        <div class="indicator-icon icon-fx">⇄</div>
+        <div>
+          <div class="indicator-label">إجمالي أرصدة العملاء</div>
+          <div class="indicator-val" id="kpiTotalClientsUsd">0 $</div>
+        </div>
+      </div>
+      <div class="indicator-chip">
+        <div class="indicator-icon icon-sync">●</div>
+        <div>
+          <div class="indicator-label">حالة الحوالات والمزامنة</div>
+          <div class="indicator-val" id="syncStatus">جاري المزامنة...</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- شاشة تسجيل الدخول -->
+  <div id="loginView" class="card">
+    <h2>تسجيل الدخول للنظام</h2>
+    <div class="grid">
+      <div>
+        <label>اسم المستخدم</label>
+        <input type="text" id="loginUser" placeholder="أدخل اسم المستخدم" autocomplete="username" />
+      </div>
+      <div>
+        <label>كلمة المرور</label>
+        <input type="password" id="loginPass" placeholder="أدخل كلمة المرور" autocomplete="current-password" />
+      </div>
+    </div>
+    <div class="row-actions">
+      <button onclick="handleLogin()">دخول</button>
+      <button class="secondary" onclick="syncFromCloud(true)">تحديث البيانات من السحابة</button>
+    </div>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+
+  <!-- لوحة تحكم العميل -->
+  <div id="clientView" class="hidden">
+    <div class="card">
+      <h2 id="clientWelcome">مرحباً</h2>
+      <div class="grid">
+        <div class="stat-box">
+          <div style="color:var(--muted);font-size:0.85rem;">الرصيد الحالي (🇺🇸 دولار / 🇹🇷 ليرة تركية)</div>
+          <div class="val" id="clientUsdBalance">🇺🇸 0 $</div>
+          <div id="clientTryBalance" style="font-size:1.05rem;font-weight:700;color:var(--gold);margin-top:4px;">🇹🇷 0 ₺</div>
+        </div>
+        <div class="stat-box">
+          <div style="color:var(--muted);font-size:0.85rem;">حالة الحساب والمطابقة</div>
+          <div class="val" style="font-size:1.1rem;color:var(--accent);" id="clientAccountStatus">نشط</div>
+          <div id="clientLastReconcileInfo" style="font-size:0.8rem;color:var(--muted);margin-top:4px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- تحويل رصيد مباشر بين العملاء -->
+    <div class="card" id="clientTransferCard">
+      <h2>⇄ تحويل رصيد إلى عميل آخر</h2>
+      <div class="grid">
+        <div>
+          <label>اختر العميل المستلم (الاسم أو اسم المستخدم)</label>
+          <select id="transferRecipientSelect"></select>
+        </div>
+        <div>
+          <label>أو اكتب اسم مستخدم العميل المستلم مباشرة</label>
+          <input type="text" id="transferRecipientManual" placeholder="مثال: client_user" />
+        </div>
+        <div>
+          <label>اختر العملة قبل الإرسال</label>
+          <select id="transferCurrency" onchange="updateTransferCurrencyHint()">
+            <option value="USD">🇺🇸 دولار أمريكي (USD - $)</option>
+            <option value="TRY">🇹🇷 ليرة تركية (TRY - ₺)</option>
+          </select>
+        </div>
+        <div>
+          <label id="transferAmountLabel">المبلغ المراد تحويله (🇺🇸 USD - $)</label>
+          <input type="number" id="transferAmount" placeholder="مثال: 50" min="1" step="any" />
+          <div id="transferAvailableHint" style="font-size:0.78rem;color:var(--muted);margin-top:4px;"></div>
+        </div>
+        <div>
+          <label>ملاحظة / بيان التحويل</label>
+          <input type="text" id="transferNote" placeholder="مثال: تحويل رصيد" />
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="gold" id="executeClientTransferBtn" onclick="executeClientToClientTransfer()">⇄ تأكيد وتحويل الرصيد الآن</button>
+      </div>
+      <div id="clientTransferMsg" class="msg"></div>
+    </div>
+
+    <!-- كشف حساب موحد للعميل يشمل عمليات السحب والإيداع والتحويلات في كشف واحد -->
+    <div class="card" id="clientUnifiedStatementCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h2 style="margin:0;">كشف حساب موحد (السحب والإيداع والتحويلات)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="clientStatementFilter" onchange="renderActiveSession()" style="width:auto;min-width:165px;padding:7px 10px;font-size:0.85rem;">
+            <option value="all">كافة العمليات (إيداع وسحب)</option>
+            <option value="deposit">عمليات الإيداع / الوارد فقط</option>
+            <option value="withdraw">عمليات السحب / الصادر فقط</option>
+          </select>
+          <button class="secondary btn-sm" onclick="copyClientUnifiedStatement()">📋 نسخ كشف الحساب</button>
+          <button class="secondary btn-sm" onclick="printClientUnifiedStatement()">🖨️ طباعة الكشف</button>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:12px;">
+        <div class="stat-box">
+          <div style="color:var(--muted);font-size:0.8rem;">إجمالي الإيداعات / الوارد</div>
+          <div class="val" style="font-size:1.15rem;color:var(--success);" id="stmtTotalDeposits">+ 0 $</div>
+        </div>
+        <div class="stat-box">
+          <div style="color:var(--muted);font-size:0.8rem;">إجمالي السحوبات / الصادر</div>
+          <div class="val" style="font-size:1.15rem;color:var(--danger);" id="stmtTotalWithdraws">- 0 $</div>
+        </div>
+        <div class="stat-box">
+          <div style="color:var(--muted);font-size:0.8rem;">عدد العمليات في الكشف</div>
+          <div class="val" style="font-size:1.15rem;color:var(--accent);" id="stmtTxCount">0</div>
+        </div>
+      </div>
+
+      <div id="clientStatementMsg" class="msg"></div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>نوع العملية (سحب / إيداع)</th>
+              <th>المبلغ</th>
+              <th>البيان / الملاحظة</th>
+              <th>التاريخ</th>
+            </tr>
+          </thead>
+          <tbody id="clientTxTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>تغيير كلمة السر الخاصة بك</h2>
+      <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">
+        الشرط: يجب أن تتكون كلمة السر الجديدة من <strong>8 أحرف</strong> أو <strong>6 أرقام فقط</strong> (غير متكررة أو متسلسلة).
+      </p>
+      <div class="grid">
+        <div>
+          <label>كلمة السر الحالية</label>
+          <input type="password" id="cOldPass" placeholder="كلمة السر الحالية" />
+        </div>
+        <div>
+          <label>كلمة السر الجديدة</label>
+          <input type="password" id="cNewPass" placeholder="8 أحرف أو 6 أرقام" />
+        </div>
+        <div>
+          <label>تأكيد كلمة السر الجديدة</label>
+          <input type="password" id="cConfirmPass" placeholder="أعد إدخال كلمة السر الجديدة" />
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="success" onclick="onClientChangePassword()">حفظ كلمة السر الجديدة</button>
+      </div>
+      <div id="clientPassMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <!-- لوحة تحكم الإدارة -->
+  <div id="adminView" class="hidden">
+    <div class="card">
+      <h2>إضافة حساب عميل جديد (حفظ آمن ومباشر)</h2>
+      <div class="grid">
+        <div>
+          <label>اسم العميل الكامل</label>
+          <input type="text" id="newClientName" placeholder="مثال: أحمد محمود" />
+        </div>
+        <div>
+          <label>اسم المستخدم للدخول</label>
+          <input type="text" id="newClientUser" placeholder="مثال: ahmad_01" />
+        </div>
+        <div>
+          <label>رقم الهاتف / واتساب (اختياري)</label>
+          <input type="text" id="newClientPhone" placeholder="مثال: 905300000000" />
+        </div>
+        <div>
+          <label>كلمة المرور (8 أحرف أو 6 أرقام)</label>
+          <input type="text" id="newClientPass" placeholder="مثال: 482917 أو Pass1234" />
+        </div>
+        <div>
+          <label>الرصيد الافتتاحي (USD)</label>
+          <input type="number" id="newClientUsd" placeholder="0" min="0" step="any" />
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="success" onclick="onAddNewClient()">إضافة العميل وحفظه</button>
+      </div>
+      <div id="addClientMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>إيداع / سحب وتحويل رصيد عميل (حفظ تلقائي فوري)</h2>
+      <div class="grid">
+        <div>
+          <label>اختر العميل</label>
+          <select id="txClientSelect"></select>
+        </div>
+        <div>
+          <label>نوع التحويل / الحركة</label>
+          <select id="txType">
+            <option value="deposit">↓ إيداع / تحويل وارد (+)</option>
+            <option value="withdraw">↑ سحب / تحويل صادر (-)</option>
+          </select>
+        </div>
+        <div>
+          <label>العملة</label>
+          <select id="txCurrency">
+            <option value="USD">🇺🇸 دولار أمريكي (USD - $)</option>
+            <option value="TRY">🇹🇷 ليرة تركية (TRY - ₺)</option>
+          </select>
+        </div>
+        <div>
+          <label>المبلغ</label>
+          <input type="number" id="txAmount" placeholder="مثال: 250" min="1" step="any" />
+        </div>
+        <div>
+          <label>بيان التحويل / ملاحظة</label>
+          <input type="text" id="txNote" placeholder="مثال: حوالة نقدية أو تسوية" />
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="success" onclick="executeBalanceTx()">تنفيذ وحفظ تلقائياً</button>
+        <button class="secondary" onclick="downloadBackupJson()">تحميل نسخة احتياطية (JSON)</button>
+      </div>
+      <div id="adminTxMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>إعادة تعيين كلمة مرور عميل (عند النسيان)</h2>
+      <div class="grid">
+        <div>
+          <label>اختر العميل</label>
+          <select id="resetClientSelect"></select>
+        </div>
+        <div>
+          <label>كلمة المرور الجديدة (8 أحرف أو 6 أرقام)</label>
+          <input type="text" id="adminNewClientPass" placeholder="أدخل 8 أحرف أو 6 أرقام" />
+        </div>
+      </div>
+      <div class="row-actions">
+        <button onclick="onAdminResetPassword()">تحديث كلمة مرور العميل</button>
+      </div>
+      <div id="adminResetMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>قائمة العملاء والأرصدة والمطابقة وكشف الحساب</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>الاسم</th>
+              <th>اسم المستخدم</th>
+              <th>الرصيد (USD / TRY)</th>
+              <th>حالة المطابقة</th>
+              <th>إجراءات الإدارة (مطابقة / كشف حساب)</th>
+            </tr>
+          </thead>
+          <tbody id="clientsTableBody"></tbody>
+        </table>
+      </div>
+      <div id="adminReconcileMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>سجل التحويلات المالية الأخيرة</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>العميل</th>
+              <th>الاتجاه / النوع</th>
+              <th>المبلغ</th>
+              <th>البيان</th>
+              <th>التاريخ</th>
+              <th>واتساب</th>
+            </tr>
+          </thead>
+          <tbody id="adminTxTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="appVersionBadge">الإصدار: <span id="versionText"></span></div>
+</div>
+
+<script>
+(function () {
+  const APP_VERSION = "2026.12.04.11";
+  const VERSION_KEY = "silverfort_ui_version";
+  const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
+
+  const FIXED_BRAND_NAME = "Silver Fort — نظام الصندوق والتحويلات المالية";
+  const FIXED_BRAND_SUBTITLE = "إدارة المحافظ، الإيداعات والسحوبات، وحركات التحويل المالي الموثقة";
+
+  function applyFixedBrandIdentity() {
+    document.title = FIXED_BRAND_NAME;
+    const nameEl = document.getElementById("fixedBrandName");
+    const subEl = document.getElementById("fixedBrandSubtitle");
+    if (nameEl) nameEl.textContent = FIXED_BRAND_NAME;
+    if (subEl) subEl.textContent = FIXED_BRAND_SUBTITLE;
+  }
+
+  function renderVersionBadge() {
+    const el = document.getElementById("versionText");
+    if (el) el.textContent = APP_VERSION;
+  }
+
+  function syncAppVersion() {
+    const prev = localStorage.getItem(VERSION_KEY);
+    localStorage.setItem(VERSION_KEY, APP_VERSION);
+    if (prev && prev !== APP_VERSION && !sessionStorage.getItem(RELOAD_KEY)) {
+      sessionStorage.setItem(RELOAD_KEY, "1");
+      const url = new URL(window.location.href);
+      url.searchParams.set("v", APP_VERSION);
+      window.location.replace(url.toString());
+    }
+  }
+
+  const DB_BASE_URL = "https://silver-fort-default-rtdb.europe-west1.firebasedatabase.app";
+  const TREASURY_URL = DB_BASE_URL + "/treasury.json";
+  const LOCAL_CACHE_KEY = "silver_fort_treasury_cache_v1";
+  const SESSION_KEY = "silver_fort_active_session_v1";
+
+  let isCloudSynced = false;
+  let syncPromise = null;
+
+  let treasuryState = {
+    orgName: FIXED_BRAND_NAME,
+    adminUser: "azoz_master_94",
+    adminPass: "",
+    clients: [],
+    transactions: [],
+    updatedAt: 0
+  };
+
+  function normalizeList(val) {
+    if (Array.isArray(val)) return val.filter(Boolean);
+    if (val && typeof val === "object") return Object.values(val).filter(Boolean);
+    return [];
+  }
+
+  function mergeClientsSafely(existingClients, incomingClients) {
+    const map = new Map();
+    normalizeList(existingClients).forEach((c, idx) => {
+      if (!c || typeof c !== "object") return;
+      const key = String(c.id || c.username || ("idx_" + idx));
+      map.set(key, Object.assign({}, c));
+    });
+    normalizeList(incomingClients).forEach((c, idx) => {
+      if (!c || typeof c !== "object") return;
+      const key = String(c.id || c.username || ("idx_" + idx));
+      const prev = map.get(key) || {};
+      map.set(key, Object.assign({}, prev, c));
+    });
+    return Array.from(map.values());
+  }
+
+  function formatDate(ts) {
+    if (!ts) return "-";
+    try {
+      return new Date(Number(ts)).toLocaleString("ar-EG", {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    } catch (e) {
+      return "-";
+    }
+  }
+
+  function getSavedSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isAdminSession() {
+    const session = getSavedSession();
+    return Boolean(session && session.role === "admin");
+  }
+
+  function cleanPhoneForWhatsApp(phone) {
+    const digits = String(phone || "").replace(/[^0-9]/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("00")) return digits.slice(2);
+    return digits;
+  }
+
+  function openWhatsAppWithText(text, phone) {
+    const cleanPhone = cleanPhoneForWhatsApp(phone);
+    const encoded = encodeURIComponent(text);
+    const url = cleanPhone
+      ? "https://wa.me/" + cleanPhone + "?text=" + encoded
+      : "https://wa.me/?text=" + encoded;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function buildClientStatementText(client) {
+    const balUsd = Number(client.usd || 0).toLocaleString("en-US");
+    const balTry = Number(client.try || 0).toLocaleString("en-US");
+    const txs = normalizeList(treasuryState.transactions)
+      .filter(tx => String(tx.clientId) === String(client.id))
+      .slice(0, 5);
+    let lines = [
+      "*Silver Fort — كشف رصيد وحركات*",
+      "العميل: " + (client.name || client.username),
+      "الرصيد الحالي: *🇺🇸 " + balUsd + " USD* | *🇹🇷 " + balTry + " TRY*",
+      "تاريخ الكشف: " + formatDate(Date.now())
+    ];
+    if (client.lastReconciledAt) {
+      lines.push("آخر مطابقة: " + formatDate(client.lastReconciledAt));
+    }
+    if (txs.length) {
+      lines.push("— آخر الحركات —");
+      txs.forEach(tx => {
+        const sign = tx.type === "deposit" ? "+" : "-";
+        lines.push("• " + getCurrencyFlag(tx.currency) + " " + sign + Number(tx.amount || 0).toLocaleString("en-US") + getCurrencySymbol(tx.currency) + " | " + (tx.note || "حركة مالية") + " (" + formatDate(tx.createdAt) + ")");
+      });
+    }
+    return lines.join("\n");
+  }
+
+  window.adminShareClientWhatsApp = function (clientId) {
+    if (!isAdminSession()) return;
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(clientId));
+    if (!client) return;
+    openWhatsAppWithText(buildClientStatementText(client), client.phone || "");
+  };
+
+  window.shareSingleTxWhatsApp = function (txId) {
+    if (!isAdminSession()) return;
+    const tx = normalizeList(treasuryState.transactions).find(t => String(t.id) === String(txId));
+    if (!tx) return;
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(tx.clientId));
+    const isDep = tx.type === "deposit";
+    const curr = String(tx.currency || "USD").toUpperCase() === "TRY" ? "TRY" : "USD";
+    const text = [
+      "*Silver Fort — إشعار حركة مالية*",
+      "العميل: " + (tx.clientName || (client && client.name) || "-"),
+      "نوع الحركة: " + (isDep ? "إيداع / وارد (+)" : "سحب / صادر (-)"),
+      "المبلغ: *" + getCurrencyFlag(curr) + " " + (isDep ? "+" : "-") + Number(tx.amount || 0).toLocaleString("en-US") + " " + curr + "*",
+      "البيان: " + (tx.note || "-"),
+      "التاريخ: " + formatDate(tx.createdAt),
+      client ? ("الرصيد الحالي: *🇺🇸 " + Number(client.usd || 0).toLocaleString("en-US") + " USD* | *🇹🇷 " + Number(client.try || 0).toLocaleString("en-US") + " TRY*") : ""
+    ].filter(Boolean).join("\n");
+    openWhatsAppWithText(text, client ? client.phone : "");
+  };
+
+  window.onAdminReconcileClient = async function (clientId) {
+    if (!isAdminSession()) return;
+    if (!isCloudSynced) await syncFromCloud(false);
+    const clients = normalizeList(treasuryState.clients);
+    const client = clients.find(c => String(c.id) === String(clientId));
+    if (!client) return;
+
+    const now = Date.now();
+    client.lastReconciledAt = now;
+    client.lastReconciledBalance = Number(client.usd || 0);
+    client.lastReconciledBy = "admin";
+    treasuryState.clients = clients;
+
+    const txs = normalizeList(treasuryState.transactions);
+    txs.unshift({
+      id: "rec_adm_" + now,
+      clientId: client.id,
+      clientName: client.name || client.username,
+      type: "deposit",
+      amount: 0,
+      currency: "USD",
+      note: "✓ مطابقة رصيد من الإدارة (🇺🇸 " + Number(client.usd || 0).toLocaleString("en-US") + " $ | 🇹🇷 " + Number(client.try || 0).toLocaleString("en-US") + " ₺)",
+      createdAt: now
+    });
+    treasuryState.transactions = txs;
+
+    try {
+      await saveTreasuryToCloud(treasuryState);
+      renderAdminPanel();
+      showMsg("adminReconcileMsg", "تمت مطابقة رصيد " + (client.name || client.username) + " وحفظها ✓", true);
+    } catch (e) {
+      showMsg("adminReconcileMsg", "تعذر حفظ المطابقة.", false);
+    }
+  };
+
+  function updateTransferIndicators() {
+    const session = getSavedSession();
+    const isAdmin = Boolean(session && session.role === "admin");
+    const isClient = Boolean(session && session.role === "client");
+    const activeClient = isClient
+      ? normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId))
+      : null;
+
+    const totalChip = document.getElementById("adminTotalClientsChip");
+    if (totalChip) {
+      if (isAdmin) totalChip.classList.remove("hidden");
+      else totalChip.classList.add("hidden");
+    }
+
+    const depLabel = document.getElementById("kpiDepositLabel");
+    const witLabel = document.getElementById("kpiWithdrawLabel");
+    const depEl = document.getElementById("kpiDeposits");
+    const witEl = document.getElementById("kpiWithdraws");
+    const balEl = document.getElementById("kpiTotalClientsUsd");
+
+    const clients = normalizeList(treasuryState.clients);
+    const txs = normalizeList(treasuryState.transactions);
+
+    if (isAdmin) {
+      if (depLabel) depLabel.textContent = "إيداع / وارد مالي";
+      if (witLabel) witLabel.textContent = "سحب / صادر مالي";
+      let totalDeposits = 0;
+      let totalWithdraws = 0;
+      txs.forEach(tx => {
+        const amt = Number(tx.amount || 0);
+        if (tx.type === "deposit") totalDeposits += amt;
+        else if (tx.type === "withdraw") totalWithdraws += amt;
+      });
+      const totalClientsUsd = clients.reduce((sum, c) => sum + Number(c.usd || 0), 0);
+      if (depEl) depEl.textContent = "+ " + totalDeposits.toLocaleString("en-US") + " $";
+      if (witEl) witEl.textContent = "- " + totalWithdraws.toLocaleString("en-US") + " $";
+      if (balEl) balEl.textContent = totalClientsUsd.toLocaleString("en-US") + " $";
+    } else if (activeClient) {
+      if (depLabel) depLabel.textContent = "إيداعاتك / الوارد لك";
+      if (witLabel) witLabel.textContent = "سحوباتك / الصادر منك";
+      let myDeposits = 0;
+      let myWithdraws = 0;
+      txs.forEach(tx => {
+        if (String(tx.clientId) !== String(activeClient.id)) return;
+        const amt = Number(tx.amount || 0);
+        if (tx.type === "deposit") myDeposits += amt;
+        else if (tx.type === "withdraw") myWithdraws += amt;
+      });
+      if (depEl) depEl.textContent = "+ " + myDeposits.toLocaleString("en-US") + " $";
+      if (witEl) witEl.textContent = "- " + myWithdraws.toLocaleString("en-US") + " $";
+    } else {
+      if (depLabel) depLabel.textContent = "إيداع / وارد مالي";
+      if (witLabel) witLabel.textContent = "سحب / صادر مالي";
+      if (depEl) depEl.textContent = "0 $";
+      if (witEl) witEl.textContent = "0 $";
+    }
+  }
+
+  function setStatus(text, isError) {
+    const el = document.getElementById("syncStatus");
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = isError ? "#ef4444" : "#22c55e";
+  }
+
+  function showMsg(id, text, ok) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = "msg " + (ok ? "ok" : "err");
+  }
+
+  function loadLocalCache() {
+    try {
+      const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          treasuryState = Object.assign({}, treasuryState, parsed, {
+            orgName: FIXED_BRAND_NAME,
+            clients: normalizeList(parsed.clients),
+            transactions: normalizeList(parsed.transactions)
+          });
+        }
+      }
+    } catch (e) {}
+  }
+
+  function saveLocalCache() {
+    try {
+      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify({
+        orgName: FIXED_BRAND_NAME,
+        adminUser: treasuryState.adminUser,
+        adminPass: treasuryState.adminPass,
+        clients: normalizeList(treasuryState.clients),
+        transactions: normalizeList(treasuryState.transactions),
+        updatedAt: Number(treasuryState.updatedAt || 0)
+      }));
+    } catch (e) {}
+  }
+
+  async function autoDailyBackup(data) {
+    try {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const backupFlagKey = "silverfort_daily_backup_" + todayKey;
+      if (localStorage.getItem(backupFlagKey)) return;
+      const res = await fetch(DB_BASE_URL + "/backups/" + todayKey + ".json", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({}, data, { orgName: FIXED_BRAND_NAME, backedUpAt: Date.now() }))
+      });
+      if (res.ok) {
+        localStorage.setItem(backupFlagKey, "1");
+      }
+    } catch (e) {}
+  }
+
+  async function syncFromCloud(manual) {
+    if (syncPromise) return syncPromise;
+    syncPromise = (async () => {
+      try {
+        if (manual) setStatus("جاري تحديث الحوالات...", false);
+        const res = await fetch(TREASURY_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("Fetch failed");
+        const remote = await res.json();
+
+        if (remote && typeof remote === "object") {
+          const remoteClients = normalizeList(remote.clients);
+          const localClients = normalizeList(treasuryState.clients);
+          const remoteTs = Number(remote.updatedAt || 0);
+          const localTs = Number(treasuryState.updatedAt || 0);
+
+          const mergedClients = remoteTs >= localTs
+            ? mergeClientsSafely(localClients, remoteClients)
+            : mergeClientsSafely(remoteClients, localClients);
+
+          treasuryState = Object.assign({}, treasuryState, remote, {
+            orgName: FIXED_BRAND_NAME,
+            clients: mergedClients,
+            transactions: normalizeList(remote.transactions).length >= normalizeList(treasuryState.transactions).length
+              ? normalizeList(remote.transactions)
+              : normalizeList(treasuryState.transactions),
+            updatedAt: Math.max(remoteTs, localTs)
+          });
+
+          saveLocalCache();
+        }
+
+        isCloudSynced = true;
+        setStatus("متصل وموثّق ✓", false);
+        updateTransferIndicators();
+        renderActiveSession();
+      } catch (e) {
+        setStatus("وضع محلي نشط", true);
+        updateTransferIndicators();
+        renderActiveSession();
+      } finally {
+        syncPromise = null;
+      }
+    })();
+    return syncPromise;
+  }
+  window.syncFromCloud = syncFromCloud;
+
+  async function saveTreasuryToCloud(nextState) {
+    if (!isCloudSynced) {
+      await syncFromCloud(false);
+    }
+
+    const incomingClients = normalizeList(nextState.clients);
+    const currentClients = normalizeList(treasuryState.clients);
+
+    if (currentClients.length > 0 && incomingClients.length === 0) {
+      throw new Error("Blocked empty clients overwrite");
+    }
+
+    const mergedClients = mergeClientsSafely(currentClients, incomingClients);
+    const payload = Object.assign({}, treasuryState, nextState, {
+      orgName: FIXED_BRAND_NAME,
+      clients: mergedClients,
+      transactions: normalizeList(nextState.transactions),
+      updatedAt: Date.now()
+    });
+
+    treasuryState = payload;
+    saveLocalCache();
+    updateTransferIndicators();
+    setStatus("جاري حفظ التحويل...", false);
+
+    const res = await fetch(TREASURY_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(treasuryState)
+    });
+
+    if (!res.ok) {
+      setStatus("محفوظ محلياً", true);
+      throw new Error("Cloud save failed");
+    }
+
+    isCloudSynced = true;
+    setStatus("متصل وموثّق ✓", false);
+    autoDailyBackup(treasuryState);
+  }
+  window.saveTreasuryToCloud = saveTreasuryToCloud;
+
+  const WEAK_PINS = new Set([
+    "000000", "111111", "222222", "333333", "444444",
+    "555555", "666666", "777777", "888888", "999999",
+    "123456", "654321"
+  ]);
+
+  function validatePasswordRule(newPass, currentPass) {
+    const val = String(newPass || "");
+    if (!val) return { ok: false, msg: "يرجى إدخال كلمة السر." };
+    if (currentPass && val === String(currentPass)) {
+      return { ok: false, msg: "يجب أن تختلف كلمة السر الجديدة عن الحالية." };
+    }
+    if (/^\d{6}$/.test(val)) {
+      if (WEAK_PINS.has(val)) {
+        return { ok: false, msg: "الرمز الرقمي سهل جداً؛ اختر 6 أرقام غير متسلسلة أو متكررة." };
+      }
+      return { ok: true, msg: "" };
+    }
+    if (val.length === 8) {
+      return { ok: true, msg: "" };
+    }
+    return { ok: false, msg: "يجب أن تكون كلمة السر 8 أحرف أو 6 أرقام فقط." };
+  }
+
+  window.clientChangePassword = async function (clientId, currentPass, newPass, confirmPass) {
+    const clients = normalizeList(treasuryState.clients);
+    const client = clients.find(c => String(c.id) === String(clientId));
+    if (!client) return { ok: false, msg: "حساب العميل غير موجود." };
+    if (String(client.password || "") !== String(currentPass || "")) {
+      return { ok: false, msg: "كلمة السر الحالية غير صحيحة." };
+    }
+    if (String(newPass || "") !== String(confirmPass || "")) {
+      return { ok: false, msg: "تأكيد كلمة السر غير مطابق." };
+    }
+    const check = validatePasswordRule(newPass, client.password);
+    if (!check.ok) return check;
+
+    client.password = String(newPass);
+    treasuryState.clients = clients;
+    await saveTreasuryToCloud(treasuryState);
+    return { ok: true, msg: "تم تغيير كلمة السر وحفظها تلقائياً." };
+  };
+
+  window.adminResetClientPassword = async function (clientId, newPass) {
+    const clients = normalizeList(treasuryState.clients);
+    const client = clients.find(c => String(c.id) === String(clientId));
+    if (!client) return { ok: false, msg: "العميل غير موجود." };
+    const check = validatePasswordRule(newPass, client.password);
+    if (!check.ok) return check;
+
+    client.password = String(newPass);
+    client.passwordResetByAdminAt = Date.now();
+    treasuryState.clients = clients;
+    await saveTreasuryToCloud(treasuryState);
+    return { ok: true, msg: "تمت إعادة تعيين كلمة المرور للعميل وحفظها تلقائياً." };
+  };
+
+  function saveSession(sessionObj) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionObj));
+  }
+
+  window.logoutSession = function () {
+    localStorage.removeItem(SESSION_KEY);
+    renderActiveSession();
+  };
+
+  window.handleLogin = async function () {
+    if (!isCloudSynced) {
+      await syncFromCloud(false);
+    }
+
+    const user = String(document.getElementById("loginUser").value || "").trim();
+    const pass = String(document.getElementById("loginPass").value || "").trim();
+
+    if (!user || !pass) {
+      showMsg("loginMsg", "يرجى إدخال اسم المستخدم وكلمة المرور.", false);
+      return;
+    }
+
+    if (
+      user.toLowerCase() === String(treasuryState.adminUser || "").toLowerCase() &&
+      pass === String(treasuryState.adminPass || "")
+    ) {
+      saveSession({ role: "admin", username: treasuryState.adminUser });
+      showMsg("loginMsg", "", true);
+      renderActiveSession();
+      return;
+    }
+
+    const client = normalizeList(treasuryState.clients).find(
+      c => String(c.username || "").trim().toLowerCase() === user.toLowerCase() &&
+           String(c.password || "") === pass
+    );
+
+    if (client) {
+      if (client.status && client.status !== "active") {
+        showMsg("loginMsg", "هذا الحساب موقوف حالياً.", false);
+        return;
+      }
+      saveSession({ role: "client", clientId: client.id, username: client.username });
+      showMsg("loginMsg", "", true);
+      renderActiveSession();
+      return;
+    }
+
+    showMsg("loginMsg", "بيانات الدخول غير صحيحة.", false);
+  };
+
+  function populateRecipientDropdown(currentClient) {
+    const sel = document.getElementById("transferRecipientSelect");
+    if (!sel) return;
+    const others = normalizeList(treasuryState.clients).filter(
+      c => String(c.id) !== String(currentClient.id) && (!c.status || c.status === "active")
+    );
+    if (!others.length) {
+      sel.innerHTML = '<option value="">لا يوجد عملاء آخرون متاحون</option>';
+      return;
+    }
+    sel.innerHTML = '<option value="">-- اختر عميلاً من القائمة --</option>' + others.map(c =>
+      `<option value="${c.username}">${c.name || c.username} (@${c.username})</option>`
+    ).join("");
+  }
+
+  function getCurrencyFlag(currency) {
+    return String(currency || "USD").toUpperCase() === "TRY" ? "🇹🇷" : "🇺🇸";
+  }
+
+  function getCurrencySymbol(currency) {
+    return String(currency || "USD").toUpperCase() === "TRY" ? "₺" : "$";
+  }
+
+  function formatCurrencyAmount(amount, currency, signed) {
+    const curr = String(currency || "USD").toUpperCase() === "TRY" ? "TRY" : "USD";
+    const flag = getCurrencyFlag(curr);
+    const sym = getCurrencySymbol(curr);
+    const num = Number(amount || 0);
+    if (num === 0 && !signed) return flag + " 0 " + sym;
+    const prefix = signed ? (num >= 0 ? "+" : "-") : "";
+    return flag + " " + prefix + Math.abs(num).toLocaleString("en-US") + " " + sym;
+  }
+
+  window.updateTransferCurrencyHint = function () {
+    const session = getSavedSession();
+    const currEl = document.getElementById("transferCurrency");
+    const labelEl = document.getElementById("transferAmountLabel");
+    const hintEl = document.getElementById("transferAvailableHint");
+    const curr = currEl ? currEl.value : "USD";
+    if (labelEl) {
+      labelEl.textContent = curr === "TRY" ? "المبلغ المراد تحويله (🇹🇷 TRY - ₺)" : "المبلغ المراد تحويله (🇺🇸 USD - $)";
+    }
+    if (!hintEl) return;
+    if (!session || session.role !== "client") {
+      hintEl.textContent = "";
+      return;
+    }
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
+    if (!client) return;
+    const avail = curr === "TRY" ? Number(client.try || 0) : Number(client.usd || 0);
+    const flag = getCurrencyFlag(curr);
+    const sym = getCurrencySymbol(curr);
+    hintEl.textContent = "الرصيد المتوفر بهذه العملة: " + flag + " " + avail.toLocaleString("en-US") + " " + sym;
+  };
+
+  window.executeClientToClientTransfer = async function () {
+    const session = getSavedSession();
+    if (!session || session.role !== "client") return;
+
+    if (!isCloudSynced) {
+      await syncFromCloud(false);
+    }
+
+    const clients = normalizeList(treasuryState.clients);
+    const sender = clients.find(c => String(c.id) === String(session.clientId));
+    if (!sender) {
+      showMsg("clientTransferMsg", "تعذر التحقق من حساب المرسل.", false);
+      return;
+    }
+
+    const selectedUser = String(document.getElementById("transferRecipientSelect").value || "").trim();
+    const manualUser = String(document.getElementById("transferRecipientManual").value || "").trim();
+    const targetUsername = manualUser || selectedUser;
+    const currency = String(document.getElementById("transferCurrency").value || "USD").toUpperCase() === "TRY" ? "TRY" : "USD";
+    const sym = getCurrencySymbol(currency);
+    const amount = Number(document.getElementById("transferAmount").value);
+    const note = String(document.getElementById("transferNote").value || "").trim();
+
+    if (!targetUsername) {
+      showMsg("clientTransferMsg", "يرجى اختيار العميل المستلم أو إدخال اسم المستخدم الخاص به.", false);
+      return;
+    }
+
+    const recipient = clients.find(
+      c => String(c.username || "").trim().toLowerCase() === targetUsername.toLowerCase()
+    );
+
+    if (!recipient) {
+      showMsg("clientTransferMsg", "لم يتم العثور على عميل بهذا الاسم.", false);
+      return;
+    }
+
+    if (String(recipient.id) === String(sender.id)) {
+      showMsg("clientTransferMsg", "لا يمكنك التحويل إلى حسابك نفسه.", false);
+      return;
+    }
+
+    if (!amount || amount <= 0) {
+      showMsg("clientTransferMsg", "يرجى إدخال مبلغ صحيح أكبر من صفر.", false);
+      return;
+    }
+
+    const fieldKey = currency === "TRY" ? "try" : "usd";
+    const senderBal = Number(sender[fieldKey] || 0);
+    if (amount > senderBal) {
+      showMsg("clientTransferMsg", "رصيدك المتوفر بعملة " + getCurrencyFlag(currency) + " " + currency + " غير كافٍ لإتمام هذا التحويل.", false);
+      return;
+    }
+
+    sender[fieldKey] = senderBal - amount;
+    recipient[fieldKey] = Number(recipient[fieldKey] || 0) + amount;
+    treasuryState.clients = clients;
+
+    const now = Date.now();
+    const txs = normalizeList(treasuryState.transactions);
+    const baseNote = note ? note + " — " : "";
+
+    txs.unshift({
+      id: "tx_out_" + now,
+      clientId: sender.id,
+      clientName: sender.name || sender.username,
+      type: "withdraw",
+      amount: amount,
+      currency: currency,
+      note: baseNote + "تحويل إلى: " + (recipient.name || recipient.username),
+      createdAt: now
+    });
+
+    txs.unshift({
+      id: "tx_in_" + now,
+      clientId: recipient.id,
+      clientName: recipient.name || recipient.username,
+      type: "deposit",
+      amount: amount,
+      currency: currency,
+      note: baseNote + "تحويل من: " + (sender.name || sender.username),
+      createdAt: now
+    });
+
+    treasuryState.transactions = txs;
+
+    try {
+      await saveTreasuryToCloud(treasuryState);
+      document.getElementById("transferAmount").value = "";
+      document.getElementById("transferNote").value = "";
+      document.getElementById("transferRecipientManual").value = "";
+      document.getElementById("transferRecipientSelect").value = "";
+      renderActiveSession();
+      showMsg("clientTransferMsg", "تم تحويل " + getCurrencyFlag(currency) + " " + amount.toLocaleString("en-US") + " " + sym + " (" + currency + ") إلى " + (recipient.name || recipient.username) + " وحفظه تلقائياً ✓", true);
+    } catch (e) {
+      showMsg("clientTransferMsg", "تعذر إتمام حفظ التحويل؛ يرجى المحاولة مرة أخرى.", false);
+    }
+  };
+
+  function getClientStatementTransactions(client) {
+    const allClientTxs = normalizeList(treasuryState.transactions).filter(
+      tx => String(tx.clientId) === String(client.id)
+    );
+    let totalDep = 0;
+    let totalWit = 0;
+    allClientTxs.forEach(tx => {
+      const amt = Number(tx.amount || 0);
+      if (tx.type === "deposit") totalDep += amt;
+      else if (tx.type === "withdraw") totalWit += amt;
+    });
+
+    const depEl = document.getElementById("stmtTotalDeposits");
+    const witEl = document.getElementById("stmtTotalWithdraws");
+    if (depEl) depEl.textContent = "+ " + totalDep.toLocaleString("en-US") + " $";
+    if (witEl) witEl.textContent = "- " + totalWit.toLocaleString("en-US") + " $";
+
+    const filterEl = document.getElementById("clientStatementFilter");
+    const filterVal = filterEl ? filterEl.value : "all";
+    const filtered = allClientTxs.filter(tx => {
+      if (filterVal === "deposit") return tx.type === "deposit";
+      if (filterVal === "withdraw") return tx.type === "withdraw";
+      return true;
+    });
+
+    const cntEl = document.getElementById("stmtTxCount");
+    if (cntEl) cntEl.textContent = String(filtered.length);
+
+    return { allClientTxs, filtered, totalDep, totalWit, filterVal };
+  }
+
+  function renderClientTransactions(client) {
+    const tbody = document.getElementById("clientTxTableBody");
+    if (!tbody) return;
+    const { filtered } = getClientStatementTransactions(client);
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">لا توجد عمليات سحب أو إيداع مسجلة ضمن هذا التصنيف</td></tr>';
+      return;
+    }
+    tbody.innerHTML = filtered.map((tx, idx) => {
+      const isDep = tx.type === "deposit";
+      const amt = Number(tx.amount || 0);
+      const label = amt === 0 ? "✓ مطابقة" : (isDep ? "↓ إيداع / وارد" : "↑ سحب / صادر");
+      return `
+        <tr>
+          <td>${idx + 1}</td>
+          <td class="${isDep ? "tx-in" : "tx-out"}">${label}</td>
+          <td class="${isDep ? "tx-in" : "tx-out"}">${amt === 0 ? "-" : (getCurrencyFlag(tx.currency) + " " + (isDep ? "+" : "-") + amt.toLocaleString("en-US") + " " + getCurrencySymbol(tx.currency))}</td>
+          <td>${tx.note || "-"}</td>
+          <td>${formatDate(tx.createdAt)}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  window.copyClientUnifiedStatement = async function () {
+    const session = getSavedSession();
+    if (!session || session.role !== "client") return;
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
+    if (!client) return;
+    const { filtered, totalDep, totalWit } = getClientStatementTransactions(client);
+    const lines = [
+      "Silver Fort — كشف حساب موحد (سحب وإيداع)",
+      "العميل: " + (client.name || client.username),
+      "الرصيد الحالي: 🇺🇸 " + Number(client.usd || 0).toLocaleString("en-US") + " USD | 🇹🇷 " + Number(client.try || 0).toLocaleString("en-US") + " TRY",
+      "إجمالي الإيداعات: +" + totalDep.toLocaleString("en-US") + " USD",
+      "إجمالي السحوبات: -" + totalWit.toLocaleString("en-US") + " USD",
+      "تاريخ الكشف: " + formatDate(Date.now()),
+      "----------------------------------------"
+    ];
+    filtered.forEach((tx, i) => {
+      const isDep = tx.type === "deposit";
+      const amt = Number(tx.amount || 0);
+      const kind = amt === 0 ? "مطابقة" : (isDep ? "إيداع" : "سحب");
+      const valStr = amt === 0 ? "-" : (getCurrencyFlag(tx.currency) + " " + (isDep ? "+" : "-") + amt.toLocaleString("en-US") + " " + getCurrencySymbol(tx.currency));
+      lines.push((i + 1) + ") [" + kind + "] " + valStr + " | " + (tx.note || "-") + " | " + formatDate(tx.createdAt));
+    });
+    const text = lines.join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      showMsg("clientStatementMsg", "تم نسخ كشف الحساب الموحد بالكامل ✓", true);
+    } catch (e) {
+      showMsg("clientStatementMsg", "تعذر النسخ التلقائي؛ يرجى المحاولة مرة أخرى.", false);
+    }
+  };
+
+  window.printClientUnifiedStatement = function () {
+    const session = getSavedSession();
+    if (!session || session.role !== "client") return;
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
+    if (!client) return;
+    const { filtered, totalDep, totalWit } = getClientStatementTransactions(client);
+    const rowsHtml = filtered.map((tx, i) => {
+      const isDep = tx.type === "deposit";
+      const amt = Number(tx.amount || 0);
+      const kind = amt === 0 ? "مطابقة" : (isDep ? "إيداع / وارد" : "سحب / صادر");
+      const valStr = amt === 0 ? "-" : (getCurrencyFlag(tx.currency) + " " + (isDep ? "+" : "-") + amt.toLocaleString("en-US") + " " + getCurrencySymbol(tx.currency));
+      return `<tr><td>${i + 1}</td><td>${kind}</td><td>${valStr}</td><td>${tx.note || "-"}</td><td>${formatDate(tx.createdAt)}</td></tr>`;
+    }).join("");
+
+    const w = window.open("", "_blank", "noopener,noreferrer,width=820,height=680");
+    if (!w) {
+      showMsg("clientStatementMsg", "يرجى السماح بفتح النوافذ المنبثقة لطباعة الكشف.", false);
+      return;
+    }
+    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف حساب موحد</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:right}.summary{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px}</style></head><body><h2>Silver Fort — كشف حساب موحد (السحب والإيداع)</h2><div><strong>العميل:</strong> ${client.name || client.username} | <strong>الرصيد الحالي:</strong> 🇺🇸 ${Number(client.usd || 0).toLocaleString("en-US")} $ | 🇹🇷 ${Number(client.try || 0).toLocaleString("en-US")} ₺</div><div class="summary"><div><strong>إجمالي الإيداعات:</strong> +${totalDep.toLocaleString("en-US")} $</div><div><strong>إجمالي السحوبات:</strong> -${totalWit.toLocaleString("en-US")} $</div><div><strong>عدد العمليات:</strong> ${filtered.length}</div></div><table><thead><tr><th>#</th><th>النوع</th><th>المبلغ</th><th>البيان</th><th>التاريخ</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table><script>window.onload=function(){window.print();};<\/script></body></html>`);
+    w.document.close();
+  };
+
+  function renderActiveSession() {
+    applyFixedBrandIdentity();
+    updateTransferIndicators();
+
+    const session = getSavedSession();
+    const loginView = document.getElementById("loginView");
+    const clientView = document.getElementById("clientView");
+    const adminView = document.getElementById("adminView");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const badge = document.getElementById("sessionRoleBadge");
+
+    loginView.classList.add("hidden");
+    clientView.classList.add("hidden");
+    adminView.classList.add("hidden");
+
+    if (!session) {
+      loginView.classList.remove("hidden");
+      logoutBtn.classList.add("hidden");
+      badge.textContent = "غير مسجل";
+      return;
+    }
+
+    logoutBtn.classList.remove("hidden");
+
+    if (session.role === "admin") {
+      adminView.classList.remove("hidden");
+      badge.textContent = "الإدارة: " + session.username;
+      renderAdminPanel();
+      return;
+    }
+
+    if (session.role === "client") {
+      const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
+      if (!client) {
+        if (!isCloudSynced) return;
+        logoutSession();
+        return;
+      }
+      clientView.classList.remove("hidden");
+      badge.textContent = "عميل: " + (client.name || client.username);
+      document.getElementById("clientWelcome").textContent = "أهلاً بك، " + (client.name || client.username);
+      document.getElementById("clientUsdBalance").textContent = "🇺🇸 " + Number(client.usd || 0).toLocaleString("en-US") + " $";
+      const tryBalEl = document.getElementById("clientTryBalance");
+      if (tryBalEl) tryBalEl.textContent = "🇹🇷 " + Number(client.try || 0).toLocaleString("en-US") + " ₺";
+      updateTransferCurrencyHint();
+      document.getElementById("clientAccountStatus").textContent = client.status === "active" ? "نشط" : client.status;
+
+      const recInfo = document.getElementById("clientLastReconcileInfo");
+      if (recInfo) {
+        if (client.lastReconciledAt) {
+          const matched = Number(client.lastReconciledBalance) === Number(client.usd || 0);
+          recInfo.textContent = (matched ? "✓ مطابق حتى: " : "⚠ توجد حركات بعد مطابقة: ") + formatDate(client.lastReconciledAt);
+        } else {
+          recInfo.textContent = "لم تتم المطابقة بعد";
+        }
+      }
+
+      populateRecipientDropdown(client);
+      renderClientTransactions(client);
+    }
+  }
+
+  function renderAdminPanel() {
+    const clients = normalizeList(treasuryState.clients);
+    const txSelect = document.getElementById("txClientSelect");
+    const resetSelect = document.getElementById("resetClientSelect");
+    const tbody = document.getElementById("clientsTableBody");
+    const txBody = document.getElementById("adminTxTableBody");
+
+    const optionsHtml = clients.map(c =>
+      `<option value="${c.id}">${c.name || c.username} (${c.username}) — 🇺🇸 ${Number(c.usd || 0)} $ | 🇹🇷 ${Number(c.try || 0)} ₺</option>`
+    ).join("");
+
+    txSelect.innerHTML = optionsHtml;
+    resetSelect.innerHTML = optionsHtml;
+
+    tbody.innerHTML = clients.map(c => {
+      const hasRec = Boolean(c.lastReconciledAt);
+      const isMatched = hasRec && Number(c.lastReconciledBalance) === Number(c.usd || 0);
+      const recBadge = hasRec
+        ? `<span class="reconcile-badge ${isMatched ? "" : "reconcile-warn"}">${isMatched ? "✓ مطابق" : "⚠ بعد المطابقة"} (${formatDate(c.lastReconciledAt)})</span>`
+        : `<span style="color:var(--muted);font-size:0.8rem;">غير مطابق</span>`;
+
+      return `
+        <tr>
+          <td>${c.name || "-"}</td>
+          <td>${c.username || "-"}</td>
+          <td style="font-weight:700;color:#22c55e;">🇺🇸 ${Number(c.usd || 0).toLocaleString("en-US")} $<br><span style="color:var(--gold);font-size:0.85rem;">🇹🇷 ${Number(c.try || 0).toLocaleString("en-US")} ₺</span></td>
+          <td>${recBadge}</td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="success btn-sm" onclick="onAdminReconcileClient('${c.id}')">✓ مطابقة</button>
+              <button class="btn-whatsapp btn-sm" onclick="adminShareClientWhatsApp('${c.id}')">💬 كشف حساب واتساب</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    const txs = normalizeList(treasuryState.transactions).slice(0, 20);
+    if (!txs.length) {
+      txBody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);text-align:center;">لا توجد تحويلات مالية مسجلة بعد</td></tr>';
+    } else {
+      txBody.innerHTML = txs.map(tx => {
+        const isDep = tx.type === "deposit";
+        const amt = Number(tx.amount || 0);
+        return `
+          <tr>
+            <td>${tx.clientName || tx.clientId || "-"}</td>
+            <td class="${isDep ? "tx-in" : "tx-out"}">${amt === 0 ? "✓ مطابقة" : (isDep ? "↓ إيداع / وارد" : "↑ سحب / صادر")}</td>
+            <td class="${isDep ? "tx-in" : "tx-out"}">${amt === 0 ? "-" : (getCurrencyFlag(tx.currency) + " " + (isDep ? "+" : "-") + amt.toLocaleString("en-US") + " " + getCurrencySymbol(tx.currency))}</td>
+            <td>${tx.note || "-"}</td>
+            <td>${formatDate(tx.createdAt)}</td>
+            <td><button class="btn-whatsapp btn-sm" onclick="shareSingleTxWhatsApp('${tx.id}')">واتساب</button></td>
+          </tr>
+        `;
+      }).join("");
+    }
+  }
+
+  window.onAddNewClient = async function () {
+    const name = String(document.getElementById("newClientName").value || "").trim();
+    const username = String(document.getElementById("newClientUser").value || "").trim();
+    const phone = String(document.getElementById("newClientPhone").value || "").trim();
+    const password = String(document.getElementById("newClientPass").value || "").trim();
+    const usd = Number(document.getElementById("newClientUsd").value || 0);
+
+    if (!name || !username) {
+      showMsg("addClientMsg", "يرجى إدخال اسم العميل واسم المستخدم.", false);
+      return;
+    }
+
+    const passCheck = validatePasswordRule(password, "");
+    if (!passCheck.ok) {
+      showMsg("addClientMsg", passCheck.msg, false);
+      return;
+    }
+
+    if (!isCloudSynced) {
+      await syncFromCloud(false);
+    }
+
+    const clients = normalizeList(treasuryState.clients);
+    const exists = clients.some(c => String(c.username || "").toLowerCase() === username.toLowerCase());
+    if (exists) {
+      showMsg("addClientMsg", "اسم المستخدم مستخدم مسبقاً لعميل آخر.", false);
+      return;
+    }
+
+    const newClient = {
+      id: "c_" + Date.now(),
+      name: name,
+      username: username,
+      password: password,
+      phone: phone,
+      status: "active",
+      try: 0,
+      usd: isNaN(usd) ? 0 : usd,
+      createdAt: Date.now()
+    };
+
+    clients.push(newClient);
+    treasuryState.clients = clients;
+
+    try {
+      await saveTreasuryToCloud(treasuryState);
+      document.getElementById("newClientName").value = "";
+      document.getElementById("newClientUser").value = "";
+      document.getElementById("newClientPhone").value = "";
+      document.getElementById("newClientPass").value = "";
+      document.getElementById("newClientUsd").value = "";
+      renderAdminPanel();
+      showMsg("addClientMsg", "تم إنشاء حساب العميل وحفظه بأمان في السحابة ✓", true);
+    } catch (e) {
+      showMsg("addClientMsg", "تعذر إتمام الحفظ السحابي الآمن؛ يرجى المحاولة مرة أخرى.", false);
+    }
+  };
+
+  window.onClientChangePassword = async function () {
+    const session = getSavedSession();
+    if (!session || session.role !== "client") return;
+    const oldP = document.getElementById("cOldPass").value;
+    const newP = document.getElementById("cNewPass").value;
+    const confP = document.getElementById("cConfirmPass").value;
+
+    try {
+      const res = await window.clientChangePassword(session.clientId, oldP, newP, confP);
+      showMsg("clientPassMsg", res.msg, res.ok);
+      if (res.ok) {
+        document.getElementById("cOldPass").value = "";
+        document.getElementById("cNewPass").value = "";
+        document.getElementById("cConfirmPass").value = "";
+      }
+    } catch (e) {
+      showMsg("clientPassMsg", "حدث خطأ أثناء الحفظ في السحابة.", false);
+    }
+  };
+
+  window.onAdminResetPassword = async function () {
+    const clientId = document.getElementById("resetClientSelect").value;
+    const newPass = document.getElementById("adminNewClientPass").value.trim();
+    try {
+      const res = await window.adminResetClientPassword(clientId, newPass);
+      showMsg("adminResetMsg", res.msg, res.ok);
+      if (res.ok) {
+        document.getElementById("adminNewClientPass").value = "";
+      }
+    } catch (e) {
+      showMsg("adminResetMsg", "حدث خطأ أثناء حفظ كلمة المرور الجديدة.", false);
+    }
+  };
+
+  window.executeBalanceTx = async function () {
+    const clientId = document.getElementById("txClientSelect").value;
+    const type = document.getElementById("txType").value;
+    const currencyEl = document.getElementById("txCurrency");
+    const currency = currencyEl && String(currencyEl.value).toUpperCase() === "TRY" ? "TRY" : "USD";
+    const fieldKey = currency === "TRY" ? "try" : "usd";
+    const amount = Number(document.getElementById("txAmount").value);
+    const note = String(document.getElementById("txNote").value || "").trim();
+
+    const clients = normalizeList(treasuryState.clients);
+    const client = clients.find(c => String(c.id) === String(clientId));
+    if (!client) {
+      showMsg("adminTxMsg", "يرجى اختيار عميل صحيح.", false);
+      return;
+    }
+    if (!amount || amount <= 0) {
+      showMsg("adminTxMsg", "يرجى إدخال مبلغ صحيح أكبر من صفر.", false);
+      return;
+    }
+
+    const currentBal = Number(client[fieldKey] || 0);
+    if (type === "withdraw" && amount > currentBal) {
+      showMsg("adminTxMsg", "رصيد العميل بهذه العملة غير كافٍ للخصم.", false);
+      return;
+    }
+
+    client[fieldKey] = type === "deposit" ? currentBal + amount : currentBal - amount;
+    treasuryState.clients = clients;
+
+    const txs = normalizeList(treasuryState.transactions);
+    txs.unshift({
+      id: "tx_" + Date.now(),
+      clientId: client.id,
+      clientName: client.name || client.username,
+      type: type,
+      amount: amount,
+      currency: currency,
+      note: note,
+      createdAt: Date.now()
+    });
+    treasuryState.transactions = txs;
+
+    try {
+      await saveTreasuryToCloud(treasuryState);
+      document.getElementById("txAmount").value = "";
+      document.getElementById("txNote").value = "";
+      renderAdminPanel();
+      showMsg("adminTxMsg", "تم تنفيذ التحويل وحفظه تلقائياً في السحابة ✓", true);
+    } catch (e) {
+      showMsg("adminTxMsg", "تعذر إتمام الحفظ السحابي الآمن؛ يرجى المحاولة مرة أخرى.", false);
+    }
+  };
+
+  window.downloadBackupJson = function () {
+    const blob = new Blob([JSON.stringify(treasuryState, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "silverfort-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  applyFixedBrandIdentity();
+  renderVersionBadge();
+  syncAppVersion();
+  loadLocalCache();
+  updateTransferIndicators();
+  renderActiveSession();
+  syncFromCloud(false);
+})();
+</script>
+<script>
+(function () {
+  const NOTIFIED_KEY_PREFIX = "silverfort_notified_txs_";
+  let lastSeenClientId = null;
+  let alertBoxEl = null;
+
+  function playAlertTone() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
+    } catch (e) {}
+  }
+
+  function ensureAlertBanner() {
+    if (alertBoxEl) return alertBoxEl;
+    alertBoxEl = document.createElement("div");
+    alertBoxEl.id = "incomingDepositAlertToast";
+    alertBoxEl.style.cssText = [
+      "position:fixed",
+      "top:16px",
+      "left:16px",
+      "right:16px",
+      "max-width:520px",
+      "margin:0 auto",
+      "z-index:9999",
+      "background:#0f291e",
+      "color:#f8fafc",
+      "border:1px solid #22c55e",
+      "border-radius:14px",
+      "padding:14px 16px",
+      "box-shadow:0 14px 35px rgba(0,0,0,0.45)",
+      "display:none",
+      "align-items:center",
+      "justify-content:space-between",
+      "gap:12px",
+      "direction:rtl"
+    ].join(";");
+    document.body.appendChild(alertBoxEl);
+    return alertBoxEl;
+  }
+
+  function showDepositAlert(tx) {
+    const isTry = String(tx.currency || "USD").toUpperCase() === "TRY";
+    const flag = isTry ? "🇹🇷" : "🇺🇸";
+    const curr = isTry ? "₺" : "$";
+    const amtText = flag + " " + Number(tx.amount || 0).toLocaleString("en-US") + " " + curr;
+    const noteText = tx.note ? " — " + tx.note : "";
+    const message = "وصلك مبلغ جديد بقيمة " + amtText + noteText;
+
+    const banner = ensureAlertBanner();
+    banner.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="display:inline-flex;width:34px;height:34px;border-radius:50%;background:rgba(34,197,94,0.2);color:#22c55e;align-items:center;justify-content:center;font-weight:800;font-size:1.1rem;">↓</span>
+        <div>
+          <div style="font-weight:800;color:#4ade80;font-size:0.95rem;">تنبيه وصول حوالة / إيداع</div>
+          <div style="font-size:0.88rem;color:#f1f5f9;margin-top:2px;">${message}</div>
+        </div>
+      </div>
+      <button type="button" onclick="this.parentElement.style.display='none'" style="background:#1b4332;color:#dcfce7;border:1px solid #22c55e;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;font-size:0.8rem;">إغلاق</button>
+    `;
+    banner.style.display = "flex";
+    playAlertTone();
+
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification("Silver Fort — وصول مبلغ", { body: message });
+      } catch (e) {}
+    }
+  }
+
+  function getNotifiedSet(clientId) {
+    try {
+      const raw = localStorage.getItem(NOTIFIED_KEY_PREFIX + clientId);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function saveNotifiedSet(clientId, set) {
+    try {
+      localStorage.setItem(NOTIFIED_KEY_PREFIX + clientId, JSON.stringify(Array.from(set).slice(-200)));
+    } catch (e) {}
+  }
+
+  function checkIncomingDepositsForActiveClient() {
+    let session = null;
+    try {
+      session = JSON.parse(localStorage.getItem("silver_fort_active_session_v1") || "null");
+    } catch (e) {}
+
+    if (!session || session.role !== "client" || !session.clientId) {
+      lastSeenClientId = null;
+      return;
+    }
+
+    let cache = null;
+    try {
+      cache = JSON.parse(localStorage.getItem("silver_fort_treasury_cache_v1") || "null");
+    } catch (e) {}
+
+    const rawTxs = cache && cache.transactions ? cache.transactions : [];
+    const txs = Array.isArray(rawTxs) ? rawTxs : Object.values(rawTxs || {});
+    const clientDeposits = txs.filter(
+      tx => tx && String(tx.clientId) === String(session.clientId) && tx.type === "deposit" && Number(tx.amount || 0) > 0
+    );
+
+    const notified = getNotifiedSet(session.clientId);
+
+    if (lastSeenClientId !== String(session.clientId)) {
+      lastSeenClientId = String(session.clientId);
+      if (notified.size === 0 && clientDeposits.length > 0) {
+        clientDeposits.forEach(tx => {
+          if (tx.id) notified.add(String(tx.id));
+        });
+        saveNotifiedSet(session.clientId, notified);
+        return;
+      }
+    }
+
+    const newDeposits = clientDeposits.filter(tx => tx.id && !notified.has(String(tx.id)));
+    if (!newDeposits.length) return;
+
+    newDeposits.sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
+    newDeposits.forEach(tx => {
+      notified.add(String(tx.id));
+      showDepositAlert(tx);
+    });
+    saveNotifiedSet(session.clientId, notified);
+  }
+
+  if ("Notification" in window && Notification.permission === "default") {
+    try { Notification.requestPermission(); } catch (e) {}
+  }
+
+  setInterval(checkIncomingDepositsForActiveClient, 2500);
+  window.addEventListener("storage", checkIncomingDepositsForActiveClient);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) checkIncomingDepositsForActiveClient();
+  });
+  checkIncomingDepositsForActiveClient();
+})();
+</script>
+</body>
+</html>
