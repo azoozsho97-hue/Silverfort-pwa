@@ -1,0 +1,26 @@
+{
+  "background_color": "#8d5e1c",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "silverfort",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "silverfort",
+  "start_url": "/",
+  "theme_color": "#8c851e",
+  "icons": [
+    {
+      "src": "https://silverfort15.netlify.app/favicon.ico",
+      "type": "image/x-icon",
+      "isSquare": false,
+      "isPng": false,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 0,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    }
+  ],
+  "description": "Silver Fort official app for fast, secure money transfers, currency exchange, and financial services."
+}
