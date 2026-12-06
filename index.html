@@ -1756,5 +1756,77 @@
   checkIncomingDepositsForActiveClient();
 })();
 </script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, set, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDc23V6J_h8646eHhxOOPqmyzfKtkBXz5I",
+      authDomain: "silver-fort.firebaseapp.com",
+      databaseURL: "https://silver-fort-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "silver-fort",
+      storageBucket: "silver-fort.firebasestorage.app",
+      messagingSenderId: "612486624059",
+      appId: "1:612486624059:web:fdf017d2d4e175b58c3d1e",
+      measurementId: "G-0CCZ12T7WN"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    signInAnonymously(auth).catch((error) => {
+      console.error("خطأ في المصادقة المجهولة:", error);
+      setSyncStatus("وضع محلي نشط (تعذّر الدخول السحابي)", false);
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setSyncStatus("متصل بالسحابة (مزامنة فورية)", true);
+        const dataRef = ref(db, "silver_fort_data");
+        onValue(dataRef, (snapshot) => {
+          const cloudData = snapshot.val();
+          if (cloudData) {
+            window.silverFortCloudData = cloudData;
+            if (typeof window.onCloudDataUpdated === "function") {
+              window.onCloudDataUpdated(cloudData);
+            }
+          }
+        });
+      } else {
+        setSyncStatus("وضع محلي نشط", false);
+      }
+    });
+
+    export async function saveSilverFortData(payload) {
+      localStorage.setItem("silver_fort_backup", JSON.stringify(payload));
+      if (!auth.currentUser) {
+        setSyncStatus("وضع محلي نشط (بانتظار المصادقة)", false);
+        return;
+      }
+      try {
+        await set(ref(db, "silver_fort_data"), {
+          ...payload,
+          updatedBy: "azoz_master_94",
+          updatedAt: serverTimestamp()
+        });
+        setSyncStatus("متصل بالسحابة (مزامنة فورية)", true);
+      } catch (err) {
+        console.error("فشل الحفظ السحابي:", err);
+        setSyncStatus("وضع محلي نشط (تعذّر المزامنة)", false);
+      }
+    }
+
+    function setSyncStatus(text, isOnline) {
+      const el = document.getElementById("sync-status-text");
+      if (el) {
+        el.textContent = text;
+        el.style.color = isOnline ? "#22c55e" : "#94a3b8";
+      }
+    }
+
+    window.saveSilverFortData = saveSilverFortData;
+  </script>
 </body>
 </html>
