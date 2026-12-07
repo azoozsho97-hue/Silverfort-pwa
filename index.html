@@ -499,6 +499,14 @@
         <button class="success" onclick="onAddNewClient()">إضافة العميل وحفظه</button>
       </div>
       <div id="addClientMsg" class="msg"></div>
+      <div id="newClientWelcomeBox" class="hidden" style="margin-top:12px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <span style="font-size:0.88rem;font-weight:700;color:var(--success);">✓ بيانات الدخول والرسالة الترحيبية للعميل الجديد</span>
+          <button type="button" class="success btn-sm" id="copyNewClientWelcomeBtn" onclick="copyLastNewClientWelcome()">📋 نسخ الرسالة الترحيبية والبيانات</button>
+        </div>
+        <pre id="newClientWelcomeText" style="margin:0;white-space:pre-wrap;font-size:0.84rem;color:#e2e8f0;background:rgba(19,28,49,0.75);padding:10px;border-radius:8px;border:1px solid var(--border);"></pre>
+        <div id="newClientWelcomeCopyMsg" class="msg"></div>
+      </div>
     </div>
 
     <div class="card">
@@ -1661,6 +1669,41 @@
     }
   }
 
+  let lastNewClientWelcomeText = "";
+
+  function buildNewClientWelcomeMessage(client) {
+    const lines = [
+      "أهلاً بكم في تطبيق سيلفر فورت للحوالات المالية",
+      "الاسم: " + (client.name || client.username),
+      "اسم المستخدم: " + client.username,
+      "كلمة السر: " + client.password
+    ];
+    return lines.join("\n");
+  }
+
+  function displayNewClientWelcomeBox(text) {
+    lastNewClientWelcomeText = text;
+    const box = document.getElementById("newClientWelcomeBox");
+    const pre = document.getElementById("newClientWelcomeText");
+    const copyMsg = document.getElementById("newClientWelcomeCopyMsg");
+    if (pre) pre.textContent = text;
+    if (copyMsg) {
+      copyMsg.textContent = "";
+      copyMsg.className = "msg";
+    }
+    if (box) box.classList.remove("hidden");
+  }
+
+  window.copyLastNewClientWelcome = async function () {
+    if (!lastNewClientWelcomeText) return;
+    try {
+      await navigator.clipboard.writeText(lastNewClientWelcomeText);
+      showMsg("newClientWelcomeCopyMsg", "تم نسخ الرسالة الترحيبية وبيانات العميل بنجاح ✓", true);
+    } catch (e) {
+      showMsg("newClientWelcomeCopyMsg", "تعذر النسخ التلقائي؛ انسخ النص الظاهر يدوياً.", false);
+    }
+  };
+
   window.onAddNewClient = async function () {
     const name = String(document.getElementById("newClientName").value || "").trim();
     const username = String(document.getElementById("newClientUser").value || "").trim();
@@ -1714,6 +1757,7 @@
       document.getElementById("newClientUsd").value = "";
       renderAdminPanel();
       showMsg("addClientMsg", "تم إنشاء حساب العميل وحفظه بأمان في السحابة ✓", true);
+      displayNewClientWelcomeBox(buildNewClientWelcomeMessage(newClient));
     } catch (e) {
       showMsg("addClientMsg", "تعذر إتمام الحفظ السحابي الآمن؛ يرجى المحاولة مرة أخرى.", false);
     }
