@@ -371,6 +371,14 @@
         <button class="gold" id="executeClientTransferBtn" onclick="executeClientToClientTransfer()">⇄ تأكيد وتحويل الرصيد الآن</button>
       </div>
       <div id="clientTransferMsg" class="msg"></div>
+      <div id="clientTransferReceiptBox" class="hidden" style="margin-top:12px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <span style="font-size:0.88rem;font-weight:700;color:var(--success);">✓ إشعار إتمام التحويل (جاهز للإرسال للعميل المستلم)</span>
+          <button type="button" class="success btn-sm" id="copyTransferReceiptBtn" onclick="copyLastClientTransferReceipt()">📋 نسخ الإشعار</button>
+        </div>
+        <pre id="clientTransferReceiptText" style="margin:0;white-space:pre-wrap;font-size:0.84rem;color:#e2e8f0;background:rgba(19,28,49,0.75);padding:10px;border-radius:8px;border:1px solid var(--border);"></pre>
+        <div id="clientTransferReceiptCopyMsg" class="msg"></div>
+      </div>
     </div>
 
     <!-- كشف حساب موحد للعميل يشمل عمليات السحب والإيداع والتحويلات في كشف واحد -->
@@ -1207,6 +1215,47 @@
     hintEl.textContent = "الرصيد المتوفر بهذه العملة: " + flag + " " + avail.toLocaleString("en-US") + " " + sym;
   };
 
+  let lastClientTransferReceiptText = "";
+
+  function buildClientTransferReceipt(sender, recipient, currency, amount, note, timestamp) {
+    const flag = getCurrencyFlag(currency);
+    const sym = getCurrencySymbol(currency);
+    const formattedAmt = Number(amount || 0).toLocaleString("en-US");
+    const lines = [
+      "Silver Fort — إشعار تحويل رصيد",
+      "الحالة: تم التحويل بنجاح ✓",
+      "المرسل: " + (sender.name || sender.username),
+      "المستلم: " + (recipient.name || recipient.username) + " (@" + recipient.username + ")",
+      "المبلغ المحول: " + flag + " " + formattedAmt + " " + sym + " (" + currency + ")",
+      "البيان / الملاحظة: " + (note || "تحويل رصيد"),
+      "التاريخ والوقت: " + formatDate(timestamp)
+    ];
+    return lines.join("\n");
+  }
+
+  function displayLastClientTransferReceipt(receiptText) {
+    lastClientTransferReceiptText = receiptText;
+    const box = document.getElementById("clientTransferReceiptBox");
+    const pre = document.getElementById("clientTransferReceiptText");
+    const copyMsg = document.getElementById("clientTransferReceiptCopyMsg");
+    if (pre) pre.textContent = receiptText;
+    if (copyMsg) {
+      copyMsg.textContent = "";
+      copyMsg.className = "msg";
+    }
+    if (box) box.classList.remove("hidden");
+  }
+
+  window.copyLastClientTransferReceipt = async function () {
+    if (!lastClientTransferReceiptText) return;
+    try {
+      await navigator.clipboard.writeText(lastClientTransferReceiptText);
+      showMsg("clientTransferReceiptCopyMsg", "تم نسخ إشعار التحويل؛ يمكنك لصقه وإرساله للعميل المستلم ✓", true);
+    } catch (e) {
+      showMsg("clientTransferReceiptCopyMsg", "تعذر النسخ التلقائي؛ انسخ النص الظاهر يدوياً.", false);
+    }
+  };
+
   window.executeClientToClientTransfer = async function () {
     const session = getSavedSession();
     if (!session || session.role !== "client") return;
@@ -1313,6 +1362,7 @@
       document.getElementById("transferRecipientManual").value = "";
       renderActiveSession();
       showMsg("clientTransferMsg", "تم تحويل " + getCurrencyFlag(currency) + " " + amount.toLocaleString("en-US") + " " + sym + " (" + currency + ") إلى " + (recipient.name || recipient.username) + " وحفظه سحابياً ✓", true);
+      displayLastClientTransferReceipt(buildClientTransferReceipt(sender, recipient, currency, amount, note, now));
     } catch (e) {
       showMsg("clientTransferMsg", "تعذر إتمام حفظ التحويل في السحابة؛ يرجى المحاولة مرة أخرى.", false);
     }
