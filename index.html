@@ -107,31 +107,71 @@
       border-top: 1px solid var(--border);
     }
     .indicator-chip {
-      background: var(--bg);
+      background: linear-gradient(145deg, rgba(11, 17, 32, 0.95) 0%, rgba(19, 28, 49, 0.85) 100%);
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 10px 12px;
+      border-radius: 12px;
+      padding: 12px 14px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .indicator-chip > div:last-child {
+      flex: 1;
+      min-width: 0;
     }
     .indicator-icon {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.95rem;
+      font-size: 1rem;
       font-weight: 800;
       flex-shrink: 0;
     }
-    .icon-in { background: rgba(34, 197, 94, 0.14); color: var(--success); }
-    .icon-out { background: rgba(239, 68, 68, 0.14); color: var(--danger); }
-    .icon-fx { background: rgba(251, 191, 36, 0.14); color: var(--gold); }
-    .icon-sync { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
-    .indicator-label { font-size: 0.76rem; color: var(--muted); }
-    .indicator-val { font-size: 0.9rem; font-weight: 700; color: #f1f5f9; }
+    .icon-in { background: rgba(34, 197, 94, 0.14); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.25); }
+    .icon-out { background: rgba(239, 68, 68, 0.14); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.25); }
+    .icon-fx { background: rgba(251, 191, 36, 0.14); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.25); }
+    .icon-sync { background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.25); }
+    .indicator-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+    .indicator-val { font-size: 0.92rem; font-weight: 700; color: #f1f5f9; }
+    .dual-curr-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .curr-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(38, 53, 84, 0.7);
+      font-size: 0.88rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .curr-row-usd { color: #f8fafc; }
+    .curr-row-try { color: var(--gold); }
+    .curr-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .curr-num {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.2px;
+    }
 
     .card {
       background: var(--card);
@@ -544,7 +584,7 @@
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  const APP_VERSION = "2026.12.07.13-FX";
+  const APP_VERSION = "2026.12.07.14-UI";
   const VERSION_KEY = "silverfort_ui_version";
   const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
 
@@ -769,11 +809,22 @@
     }
   };
 
-  function formatDualTotals(usdVal, tryVal, signPrefix) {
+  function formatDualTotalsHtml(usdVal, tryVal, signPrefix) {
     const p = signPrefix ? (signPrefix + " ") : "";
     const u = Number(usdVal || 0).toLocaleString("en-US");
     const t = Number(tryVal || 0).toLocaleString("en-US");
-    return `🇺🇸 ${p}${u} $  |  🇹🇷 ${p}${t} ₺`;
+    return `
+      <div class="dual-curr-stack">
+        <div class="curr-row curr-row-usd">
+          <span class="curr-tag">🇺🇸 USD</span>
+          <span class="curr-num">${p}${u} $</span>
+        </div>
+        <div class="curr-row curr-row-try">
+          <span class="curr-tag">🇹🇷 TRY</span>
+          <span class="curr-num">${p}${t} ₺</span>
+        </div>
+      </div>
+    `;
   }
 
   function updateTransferIndicators() {
@@ -816,9 +867,9 @@
       });
       const totalClientsUsd = clients.reduce((sum, c) => sum + Number(c.usd || 0), 0);
       const totalClientsTry = clients.reduce((sum, c) => sum + Number(c.try || 0), 0);
-      if (depEl) depEl.textContent = formatDualTotals(depUsd, depTry, "+");
-      if (witEl) witEl.textContent = formatDualTotals(witUsd, witTry, "-");
-      if (balEl) balEl.textContent = formatDualTotals(totalClientsUsd, totalClientsTry, "");
+      if (depEl) depEl.innerHTML = formatDualTotalsHtml(depUsd, depTry, "+");
+      if (witEl) witEl.innerHTML = formatDualTotalsHtml(witUsd, witTry, "-");
+      if (balEl) balEl.innerHTML = formatDualTotalsHtml(totalClientsUsd, totalClientsTry, "");
     } else if (activeClient) {
       if (depLabel) depLabel.textContent = "إيداعاتك / الوارد لك (USD / TRY)";
       if (witLabel) witLabel.textContent = "سحوباتك / الصادر منك (USD / TRY)";
@@ -835,13 +886,13 @@
           else myWitUsd += amt;
         }
       });
-      if (depEl) depEl.textContent = formatDualTotals(myDepUsd, myDepTry, "+");
-      if (witEl) witEl.textContent = formatDualTotals(myWitUsd, myWitTry, "-");
+      if (depEl) depEl.innerHTML = formatDualTotalsHtml(myDepUsd, myDepTry, "+");
+      if (witEl) witEl.innerHTML = formatDualTotalsHtml(myWitUsd, myWitTry, "-");
     } else {
       if (depLabel) depLabel.textContent = "إيداع / وارد مالي (USD / TRY)";
       if (witLabel) witLabel.textContent = "سحب / صادر مالي (USD / TRY)";
-      if (depEl) depEl.textContent = formatDualTotals(0, 0, "+");
-      if (witEl) witEl.textContent = formatDualTotals(0, 0, "-");
+      if (depEl) depEl.innerHTML = formatDualTotalsHtml(0, 0, "+");
+      if (witEl) witEl.innerHTML = formatDualTotalsHtml(0, 0, "-");
     }
   }
 
@@ -1290,8 +1341,8 @@
 
     const depEl = document.getElementById("stmtTotalDeposits");
     const witEl = document.getElementById("stmtTotalWithdraws");
-    if (depEl) depEl.textContent = formatDualTotals(totalDep, totalDepTry, "+");
-    if (witEl) witEl.textContent = formatDualTotals(totalWit, totalWitTry, "-");
+    if (depEl) depEl.innerHTML = formatDualTotalsHtml(totalDep, totalDepTry, "+");
+    if (witEl) witEl.innerHTML = formatDualTotalsHtml(totalWit, totalWitTry, "-");
 
     const filterEl = document.getElementById("clientStatementFilter");
     const filterVal = filterEl ? filterEl.value : "all";
@@ -1304,7 +1355,7 @@
     const cntEl = document.getElementById("stmtTxCount");
     if (cntEl) cntEl.textContent = String(filtered.length);
 
-    return { allClientTxs, filtered, totalDep, totalWit, filterVal };
+    return { allClientTxs, filtered, totalDep, totalDepTry, totalWit, totalWitTry, filterVal };
   }
 
   function renderClientTransactions(client) {
@@ -1336,13 +1387,13 @@
     if (!session || session.role !== "client") return;
     const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
     if (!client) return;
-    const { filtered, totalDep, totalWit } = getClientStatementTransactions(client);
+    const { filtered, totalDep, totalDepTry, totalWit, totalWitTry } = getClientStatementTransactions(client);
     const lines = [
       "Silver Fort — كشف حساب موحد (سحب وإيداع)",
       "العميل: " + (client.name || client.username),
       "الرصيد الحالي: 🇺🇸 " + Number(client.usd || 0).toLocaleString("en-US") + " USD | 🇹🇷 " + Number(client.try || 0).toLocaleString("en-US") + " TRY",
-      "إجمالي الإيداعات: +" + totalDep.toLocaleString("en-US") + " USD",
-      "إجمالي السحوبات: -" + totalWit.toLocaleString("en-US") + " USD",
+      "إجمالي الإيداعات: 🇺🇸 +" + totalDep.toLocaleString("en-US") + " USD | 🇹🇷 +" + totalDepTry.toLocaleString("en-US") + " TRY",
+      "إجمالي السحوبات: 🇺🇸 -" + totalWit.toLocaleString("en-US") + " USD | 🇹🇷 -" + totalWitTry.toLocaleString("en-US") + " TRY",
       "تاريخ الكشف: " + formatDate(Date.now()),
       "----------------------------------------"
     ];
@@ -1367,7 +1418,7 @@
     if (!session || session.role !== "client") return;
     const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
     if (!client) return;
-    const { filtered, totalDep, totalWit } = getClientStatementTransactions(client);
+    const { filtered, totalDep, totalDepTry, totalWit, totalWitTry } = getClientStatementTransactions(client);
     const rowsHtml = filtered.map((tx, i) => {
       const isDep = tx.type === "deposit";
       const amt = Number(tx.amount || 0);
@@ -1381,7 +1432,7 @@
       showMsg("clientStatementMsg", "يرجى السماح بفتح النوافذ المنبثقة لطباعة الكشف.", false);
       return;
     }
-    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف حساب موحد</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:right}.summary{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px}</style></head><body><h2>Silver Fort — كشف حساب موحد (السحب والإيداع)</h2><div><strong>العميل:</strong> ${client.name || client.username} | <strong>الرصيد الحالي:</strong> 🇺🇸 ${Number(client.usd || 0).toLocaleString("en-US")} $ | 🇹🇷 ${Number(client.try || 0).toLocaleString("en-US")} ₺</div><div class="summary"><div><strong>إجمالي الإيداعات:</strong> +${totalDep.toLocaleString("en-US")} $</div><div><strong>إجمالي السحوبات:</strong> -${totalWit.toLocaleString("en-US")} $</div><div><strong>عدد العمليات:</strong> ${filtered.length}</div></div><table><thead><tr><th>#</th><th>النوع</th><th>المبلغ</th><th>البيان</th><th>التاريخ</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table><script>window.onload=function(){window.print();};<\/script></body></html>`);
+    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف حساب موحد</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:right}.summary{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px}</style></head><body><h2>Silver Fort — كشف حساب موحد (السحب والإيداع)</h2><div><strong>العميل:</strong> ${client.name || client.username} | <strong>الرصيد الحالي:</strong> 🇺🇸 ${Number(client.usd || 0).toLocaleString("en-US")} $ | 🇹🇷 ${Number(client.try || 0).toLocaleString("en-US")} ₺</div><div class="summary"><div><strong>إجمالي الإيداعات:</strong> 🇺🇸 +${totalDep.toLocaleString("en-US")} $ | 🇹🇷 +${totalDepTry.toLocaleString("en-US")} ₺</div><div><strong>إجمالي السحوبات:</strong> 🇺🇸 -${totalWit.toLocaleString("en-US")} $ | 🇹🇷 -${totalWitTry.toLocaleString("en-US")} ₺</div><div><strong>عدد العمليات:</strong> ${filtered.length}</div></div><table><thead><tr><th>#</th><th>النوع</th><th>المبلغ</th><th>البيان</th><th>التاريخ</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table><script>window.onload=function(){window.print();};<\/script></body></html>`);
     w.document.close();
   };
 
