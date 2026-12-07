@@ -348,6 +348,10 @@
         <div>
           <label>اسم العميل المستلم أو اسم المستخدم (كما هو مسجل بالنظام)</label>
           <input type="text" id="transferRecipientManual" placeholder="أدخل الاسم الكامل أو اسم المستخدم بدقة" autocomplete="off" />
+          <div style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:0.76rem;color:var(--muted);">اقتراح سريع:</span>
+            <button type="button" class="secondary btn-sm" id="suggestAdminTreasuryBtn" onclick="selectAdminTreasuryRecipient()">🏦 صندوق الإدارة</button>
+          </div>
           <div style="font-size:0.76rem;color:var(--muted);margin-top:4px;">🔒 حفاظاً على سرية العملاء، لا تُعرض قائمة بالأسماء؛ أدخل اسم المستلم أو معرفه بدقة.</div>
         </div>
         <div>
@@ -457,6 +461,16 @@
 
   <!-- لوحة تحكم الإدارة -->
   <div id="adminView" class="hidden">
+    <div class="card">
+      <h2>رصيد صندوق الإدارة المباشر</h2>
+      <div class="grid">
+        <div class="stat-box">
+          <div style="color:var(--muted);font-size:0.85rem;">الرصيد الوارد لصندوق الإدارة (🇺🇸 USD / 🇹🇷 TRY)</div>
+          <div class="val" id="adminTreasuryUsdBalance">🇺🇸 0 $</div>
+          <div id="adminTreasuryTryBalance" style="font-size:1.05rem;font-weight:700;color:var(--gold);margin-top:4px;">🇹🇷 0 ₺</div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <h2>إضافة حساب عميل جديد (حفظ آمن ومباشر)</h2>
       <div class="grid">
@@ -625,6 +639,8 @@
     orgName: FIXED_BRAND_NAME,
     adminUser: "azoz_master_94",
     adminPass: "",
+    adminUsd: 0,
+    adminTry: 0,
     clients: [],
     transactions: [],
     updatedAt: 0
@@ -937,6 +953,8 @@
         orgName: FIXED_BRAND_NAME,
         adminUser: treasuryState.adminUser,
         adminPass: treasuryState.adminPass,
+        adminUsd: Number(treasuryState.adminUsd || 0),
+        adminTry: Number(treasuryState.adminTry || 0),
         clients: normalizeList(treasuryState.clients),
         transactions: normalizeList(treasuryState.transactions),
         updatedAt: Number(treasuryState.updatedAt || 0)
@@ -957,6 +975,8 @@
 
     treasuryState = Object.assign({}, treasuryState, remote, {
       orgName: FIXED_BRAND_NAME,
+      adminUsd: remoteTs >= localTs ? Number(remote.adminUsd ?? treasuryState.adminUsd ?? 0) : Math.max(Number(remote.adminUsd || 0), Number(treasuryState.adminUsd || 0)),
+      adminTry: remoteTs >= localTs ? Number(remote.adminTry ?? treasuryState.adminTry ?? 0) : Math.max(Number(remote.adminTry || 0), Number(treasuryState.adminTry || 0)),
       clients: mergedClients,
       transactions: normalizeList(remote.transactions).length >= normalizeList(treasuryState.transactions).length
         ? normalizeList(remote.transactions)
@@ -1022,6 +1042,8 @@
     const mergedClients = mergeClientsSafely(currentClients, incomingClients);
     const payload = Object.assign({}, treasuryState, nextState, {
       orgName: FIXED_BRAND_NAME,
+      adminUsd: Number(nextState.adminUsd ?? treasuryState.adminUsd ?? 0),
+      adminTry: Number(nextState.adminTry ?? treasuryState.adminTry ?? 0),
       clients: mergedClients,
       transactions: normalizeList(nextState.transactions),
       updatedAt: Date.now()
@@ -1256,6 +1278,15 @@
     }
   };
 
+  window.selectAdminTreasuryRecipient = function () {
+    const inputEl = document.getElementById("transferRecipientManual");
+    const adminLabel = String(treasuryState.adminUser || "صندوق الإدارة").trim();
+    if (inputEl) {
+      inputEl.value = adminLabel;
+      inputEl.focus();
+    }
+  };
+
   window.executeClientToClientTransfer = async function () {
     const session = getSavedSession();
     if (!session || session.role !== "client") return;
@@ -1283,18 +1314,35 @@
     }
 
     const normalizedQuery = targetQuery.toLowerCase();
-    const matchingRecipients = clients.filter(c => {
+    const adminUserNorm = String(treasuryState.adminUser || "").trim().toLowerCase();
+    const isAdminTreasuryTarget =
+      (adminUserNorm && normalizedQuery === adminUserNorm) ||
+      normalizedQuery === "صندوق الإدارة" ||
+      normalizedQuery === "صندوق الادارة" ||
+      normalizedQuery === "الإدارة" ||
+      normalizedQuery === "الادارة";
+
+    const matchingRecipients = isAdminTreasuryTarget ? [] : clients.filter(c => {
       const u = String(c.username || "").trim().toLowerCase();
       const n = String(c.name || "").trim().replace(/\s+/g, " ").toLowerCase();
       return (u && u === normalizedQuery) || (n && n === normalizedQuery);
     });
 
-    if (matchingRecipients.length > 1) {
+    if (!isAdminTreasuryTarget && matchingRecipients.length > 1) {
       showMsg("clientTransferMsg", "يوجد أكثر من حساب بنفس الاسم؛ يرجى إدخال اسم المستخدم (Username) الخاص بالمستلم بدقة.", false);
       return;
     }
 
-    const recipient = matchingRecipients[0] || null;
+    const recipient = isAdminTreasuryTarget
+      ? {
+          id: "admin_treasury",
+          name: "صندوق الإدارة",
+          username: treasuryState.adminUser || "admin",
+          status: "active",
+          usd: 0,
+          try: 0
+        }
+      : (matchingRecipients[0] || null);
 
     if (!recipient) {
       showMsg("clientTransferMsg", "لم يتم العثور على عميل بهذا الاسم.", false);
@@ -1324,7 +1372,15 @@
     }
 
     sender[fieldKey] = senderBal - amount;
-    recipient[fieldKey] = Number(recipient[fieldKey] || 0) + amount;
+    if (String(recipient.id) === "admin_treasury") {
+      if (fieldKey === "try") {
+        treasuryState.adminTry = Number(treasuryState.adminTry || 0) + amount;
+      } else {
+        treasuryState.adminUsd = Number(treasuryState.adminUsd || 0) + amount;
+      }
+    } else {
+      recipient[fieldKey] = Number(recipient[fieldKey] || 0) + amount;
+    }
     treasuryState.clients = clients;
 
     const now = Date.now();
@@ -1544,6 +1600,10 @@
   }
 
   function renderAdminPanel() {
+    const adminUsdEl = document.getElementById("adminTreasuryUsdBalance");
+    const adminTryEl = document.getElementById("adminTreasuryTryBalance");
+    if (adminUsdEl) adminUsdEl.textContent = "🇺🇸 " + Number(treasuryState.adminUsd || 0).toLocaleString("en-US") + " $";
+    if (adminTryEl) adminTryEl.textContent = "🇹🇷 " + Number(treasuryState.adminTry || 0).toLocaleString("en-US") + " ₺";
     const clients = normalizeList(treasuryState.clients);
     const txSelect = document.getElementById("txClientSelect");
     const resetSelect = document.getElementById("resetClientSelect");
