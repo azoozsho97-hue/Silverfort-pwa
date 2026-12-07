@@ -257,7 +257,7 @@
         <div class="indicator-icon icon-sync">●</div>
         <div>
           <div class="indicator-label">حالة الحوالات والمزامنة</div>
-          <div class="indicator-val" id="syncStatus">جاري المزامنة...</div>
+          <div class="indicator-val" id="syncStatus">جاري الاتصال بالسحابة...</div>
         </div>
       </div>
     </div>
@@ -539,14 +539,51 @@
   <div id="appVersionBadge">الإصدار: <span id="versionText"></span></div>
 </div>
 
-<script>
-(function () {
-  const APP_VERSION = "2026.12.04.11";
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  const APP_VERSION = "2026.12.07.12-CLOUD";
   const VERSION_KEY = "silverfort_ui_version";
   const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
 
   const FIXED_BRAND_NAME = "Silver Fort — نظام الصندوق والتحويلات المالية";
   const FIXED_BRAND_SUBTITLE = "إدارة المحافظ، الإيداعات والسحوبات، وحركات التحويل المالي الموثقة";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDc23V6J_h8646eHhxOOPqmyzfKtkBXz5I",
+    authDomain: "silver-fort.firebaseapp.com",
+    databaseURL: "https://silver-fort-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "silver-fort",
+    storageBucket: "silver-fort.firebasestorage.app",
+    messagingSenderId: "612486624059",
+    appId: "1:612486624059:web:fdf017d2d4e175b58c3d1e",
+    measurementId: "G-0CCZ12T7WN"
+  };
+
+  const firebaseApp = initializeApp(firebaseConfig);
+  const auth = getAuth(firebaseApp);
+  const db = getDatabase(firebaseApp);
+  const TREASURY_REF = ref(db, "treasury");
+  const CONNECTED_REF = ref(db, ".info/connected");
+
+  const LOCAL_CACHE_KEY = "silver_fort_treasury_cache_v1";
+  const SESSION_KEY = "silver_fort_active_session_v1";
+
+  let isCloudSynced = false;
+  let isAuthReady = false;
+  let authReadyResolve;
+  const authReadyPromise = new Promise((resolve) => { authReadyResolve = resolve; });
+
+  let treasuryState = {
+    orgName: FIXED_BRAND_NAME,
+    adminUser: "azoz_master_94",
+    adminPass: "",
+    clients: [],
+    transactions: [],
+    updatedAt: 0
+  };
 
   function applyFixedBrandIdentity() {
     document.title = FIXED_BRAND_NAME;
@@ -571,23 +608,6 @@
       window.location.replace(url.toString());
     }
   }
-
-  const DB_BASE_URL = "https://silver-fort-default-rtdb.europe-west1.firebasedatabase.app";
-  const TREASURY_URL = DB_BASE_URL + "/treasury.json";
-  const LOCAL_CACHE_KEY = "silver_fort_treasury_cache_v1";
-  const SESSION_KEY = "silver_fort_active_session_v1";
-
-  let isCloudSynced = false;
-  let syncPromise = null;
-
-  let treasuryState = {
-    orgName: FIXED_BRAND_NAME,
-    adminUser: "azoz_master_94",
-    adminPass: "",
-    clients: [],
-    transactions: [],
-    updatedAt: 0
-  };
 
   function normalizeList(val) {
     if (Array.isArray(val)) return val.filter(Boolean);
@@ -653,6 +673,14 @@
       ? "https://wa.me/" + cleanPhone + "?text=" + encoded
       : "https://wa.me/?text=" + encoded;
     window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function getCurrencyFlag(currency) {
+    return String(currency || "USD").toUpperCase() === "TRY" ? "🇹🇷" : "🇺🇸";
+  }
+
+  function getCurrencySymbol(currency) {
+    return String(currency || "USD").toUpperCase() === "TRY" ? "₺" : "$";
   }
 
   function buildClientStatementText(client) {
@@ -735,9 +763,9 @@
     try {
       await saveTreasuryToCloud(treasuryState);
       renderAdminPanel();
-      showMsg("adminReconcileMsg", "تمت مطابقة رصيد " + (client.name || client.username) + " وحفظها ✓", true);
+      showMsg("adminReconcileMsg", "تمت مطابقة رصيد " + (client.name || client.username) + " وحفظها سحابياً ✓", true);
     } catch (e) {
-      showMsg("adminReconcileMsg", "تعذر حفظ المطابقة.", false);
+      showMsg("adminReconcileMsg", "تعذر حفظ المطابقة في السحابة.", false);
     }
   };
 
@@ -842,70 +870,70 @@
     } catch (e) {}
   }
 
+  function applyRemoteSnapshot(remote) {
+    if (!remote || typeof remote !== "object") return;
+    const remoteClients = normalizeList(remote.clients);
+    const localClients = normalizeList(treasuryState.clients);
+    const remoteTs = Number(remote.updatedAt || 0);
+    const localTs = Number(treasuryState.updatedAt || 0);
+
+    const mergedClients = remoteTs >= localTs
+      ? mergeClientsSafely(localClients, remoteClients)
+      : mergeClientsSafely(remoteClients, localClients);
+
+    treasuryState = Object.assign({}, treasuryState, remote, {
+      orgName: FIXED_BRAND_NAME,
+      clients: mergedClients,
+      transactions: normalizeList(remote.transactions).length >= normalizeList(treasuryState.transactions).length
+        ? normalizeList(remote.transactions)
+        : normalizeList(treasuryState.transactions),
+      updatedAt: Math.max(remoteTs, localTs)
+    });
+
+    saveLocalCache();
+    isCloudSynced = true;
+    setStatus("متصل بالسحابة وموثّق ✓", false);
+    updateTransferIndicators();
+    renderActiveSession();
+  }
+
   async function autoDailyBackup(data) {
     try {
       const todayKey = new Date().toISOString().slice(0, 10);
       const backupFlagKey = "silverfort_daily_backup_" + todayKey;
       if (localStorage.getItem(backupFlagKey)) return;
-      const res = await fetch(DB_BASE_URL + "/backups/" + todayKey + ".json", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.assign({}, data, { orgName: FIXED_BRAND_NAME, backedUpAt: Date.now() }))
-      });
-      if (res.ok) {
-        localStorage.setItem(backupFlagKey, "1");
-      }
+      await set(ref(db, "backups/" + todayKey), Object.assign({}, data, {
+        orgName: FIXED_BRAND_NAME,
+        backedUpAt: Date.now()
+      }));
+      localStorage.setItem(backupFlagKey, "1");
     } catch (e) {}
   }
 
   async function syncFromCloud(manual) {
-    if (syncPromise) return syncPromise;
-    syncPromise = (async () => {
-      try {
-        if (manual) setStatus("جاري تحديث الحوالات...", false);
-        const res = await fetch(TREASURY_URL + "?t=" + Date.now(), { cache: "no-store" });
-        if (!res.ok) throw new Error("Fetch failed");
-        const remote = await res.json();
-
-        if (remote && typeof remote === "object") {
-          const remoteClients = normalizeList(remote.clients);
-          const localClients = normalizeList(treasuryState.clients);
-          const remoteTs = Number(remote.updatedAt || 0);
-          const localTs = Number(treasuryState.updatedAt || 0);
-
-          const mergedClients = remoteTs >= localTs
-            ? mergeClientsSafely(localClients, remoteClients)
-            : mergeClientsSafely(remoteClients, localClients);
-
-          treasuryState = Object.assign({}, treasuryState, remote, {
-            orgName: FIXED_BRAND_NAME,
-            clients: mergedClients,
-            transactions: normalizeList(remote.transactions).length >= normalizeList(treasuryState.transactions).length
-              ? normalizeList(remote.transactions)
-              : normalizeList(treasuryState.transactions),
-            updatedAt: Math.max(remoteTs, localTs)
-          });
-
-          saveLocalCache();
-        }
-
+    try {
+      if (manual) setStatus("جاري التحديث من السحابة...", false);
+      if (!isAuthReady) await authReadyPromise;
+      const snap = await get(TREASURY_REF);
+      if (snap.exists()) {
+        applyRemoteSnapshot(snap.val());
+      } else {
         isCloudSynced = true;
-        setStatus("متصل وموثّق ✓", false);
+        setStatus("متصل بالسحابة وموثّق ✓", false);
         updateTransferIndicators();
         renderActiveSession();
-      } catch (e) {
-        setStatus("وضع محلي نشط", true);
-        updateTransferIndicators();
-        renderActiveSession();
-      } finally {
-        syncPromise = null;
       }
-    })();
-    return syncPromise;
+    } catch (e) {
+      console.error("Cloud sync error:", e);
+      setStatus("وضع محلي نشط (تعذر الاتصال)", true);
+      updateTransferIndicators();
+      renderActiveSession();
+    }
   }
   window.syncFromCloud = syncFromCloud;
 
   async function saveTreasuryToCloud(nextState) {
+    if (!isAuthReady) await authReadyPromise;
     if (!isCloudSynced) {
       await syncFromCloud(false);
     }
@@ -928,24 +956,58 @@
     treasuryState = payload;
     saveLocalCache();
     updateTransferIndicators();
-    setStatus("جاري حفظ التحويل...", false);
+    setStatus("جاري الحفظ السحابي...", false);
 
-    const res = await fetch(TREASURY_URL, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(treasuryState)
-    });
-
-    if (!res.ok) {
-      setStatus("محفوظ محلياً", true);
-      throw new Error("Cloud save failed");
+    try {
+      await set(TREASURY_REF, treasuryState);
+      isCloudSynced = true;
+      setStatus("متصل بالسحابة وموثّق ✓", false);
+      autoDailyBackup(treasuryState);
+    } catch (err) {
+      console.error("Cloud write error:", err);
+      setStatus("محفوظ محلياً (خطأ صلاحيات/شبكة)", true);
+      throw err;
     }
-
-    isCloudSynced = true;
-    setStatus("متصل وموثّق ✓", false);
-    autoDailyBackup(treasuryState);
   }
   window.saveTreasuryToCloud = saveTreasuryToCloud;
+
+  // تهيئة المصادقة المجهولة والمزامنة الحية المستمرة مع Firebase Realtime Database
+  signInAnonymously(auth).catch((error) => {
+    console.error("Anonymous auth failed:", error);
+    setStatus("وضع محلي نشط (خطأ مصادقة)", true);
+    if (!isAuthReady) {
+      isAuthReady = true;
+      authReadyResolve();
+    }
+  });
+
+  onAuthStateChanged(auth, (user) => {
+    if (!user) return;
+    if (!isAuthReady) {
+      isAuthReady = true;
+      authReadyResolve();
+    }
+
+    onValue(CONNECTED_REF, (snap) => {
+      if (snap.val() === true) {
+        setStatus("متصل بالسحابة وموثّق ✓", false);
+      } else {
+        setStatus("وضع محلي نشط (انقطع الإنترنت)", true);
+      }
+    });
+
+    onValue(TREASURY_REF, (snapshot) => {
+      if (snapshot.exists()) {
+        applyRemoteSnapshot(snapshot.val());
+      } else {
+        isCloudSynced = true;
+        setStatus("متصل بالسحابة وموثّق ✓", false);
+      }
+    }, (error) => {
+      console.error("Realtime listener error:", error);
+      setStatus("وضع محلي نشط (تحقق من Rules)", true);
+    });
+  });
 
   const WEAK_PINS = new Set([
     "000000", "111111", "222222", "333333", "444444",
@@ -987,7 +1049,7 @@
     client.password = String(newPass);
     treasuryState.clients = clients;
     await saveTreasuryToCloud(treasuryState);
-    return { ok: true, msg: "تم تغيير كلمة السر وحفظها تلقائياً." };
+    return { ok: true, msg: "تم تغيير كلمة السر وحفظها سحابياً ✓" };
   };
 
   window.adminResetClientPassword = async function (clientId, newPass) {
@@ -1001,7 +1063,7 @@
     client.passwordResetByAdminAt = Date.now();
     treasuryState.clients = clients;
     await saveTreasuryToCloud(treasuryState);
-    return { ok: true, msg: "تمت إعادة تعيين كلمة المرور للعميل وحفظها تلقائياً." };
+    return { ok: true, msg: "تمت إعادة تعيين كلمة المرور للعميل وحفظها سحابياً ✓" };
   };
 
   function saveSession(sessionObj) {
@@ -1068,24 +1130,6 @@
     sel.innerHTML = '<option value="">-- اختر عميلاً من القائمة --</option>' + others.map(c =>
       `<option value="${c.username}">${c.name || c.username} (@${c.username})</option>`
     ).join("");
-  }
-
-  function getCurrencyFlag(currency) {
-    return String(currency || "USD").toUpperCase() === "TRY" ? "🇹🇷" : "🇺🇸";
-  }
-
-  function getCurrencySymbol(currency) {
-    return String(currency || "USD").toUpperCase() === "TRY" ? "₺" : "$";
-  }
-
-  function formatCurrencyAmount(amount, currency, signed) {
-    const curr = String(currency || "USD").toUpperCase() === "TRY" ? "TRY" : "USD";
-    const flag = getCurrencyFlag(curr);
-    const sym = getCurrencySymbol(curr);
-    const num = Number(amount || 0);
-    if (num === 0 && !signed) return flag + " 0 " + sym;
-    const prefix = signed ? (num >= 0 ? "+" : "-") : "";
-    return flag + " " + prefix + Math.abs(num).toLocaleString("en-US") + " " + sym;
   }
 
   window.updateTransferCurrencyHint = function () {
@@ -1203,9 +1247,9 @@
       document.getElementById("transferRecipientManual").value = "";
       document.getElementById("transferRecipientSelect").value = "";
       renderActiveSession();
-      showMsg("clientTransferMsg", "تم تحويل " + getCurrencyFlag(currency) + " " + amount.toLocaleString("en-US") + " " + sym + " (" + currency + ") إلى " + (recipient.name || recipient.username) + " وحفظه تلقائياً ✓", true);
+      showMsg("clientTransferMsg", "تم تحويل " + getCurrencyFlag(currency) + " " + amount.toLocaleString("en-US") + " " + sym + " (" + currency + ") إلى " + (recipient.name || recipient.username) + " وحفظه سحابياً ✓", true);
     } catch (e) {
-      showMsg("clientTransferMsg", "تعذر إتمام حفظ التحويل؛ يرجى المحاولة مرة أخرى.", false);
+      showMsg("clientTransferMsg", "تعذر إتمام حفظ التحويل في السحابة؛ يرجى المحاولة مرة أخرى.", false);
     }
   };
 
@@ -1598,9 +1642,8 @@
   loadLocalCache();
   updateTransferIndicators();
   renderActiveSession();
-  syncFromCloud(false);
-})();
 </script>
+
 <script>
 (function () {
   const NOTIFIED_KEY_PREFIX = "silverfort_notified_txs_";
@@ -1756,136 +1799,5 @@
   checkIncomingDepositsForActiveClient();
 })();
 </script>
-  <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { getDatabase, ref, set, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyDc23V6J_h8646eHhxOOPqmyzfKtkBXz5I",
-    authDomain: "silver-fort.firebaseapp.com",
-    databaseURL: "https://silver-fort-default-rtdb.europe-west1.firebasedatabase.app",
-    projectId: "silver-fort",
-    storageBucket: "silver-fort.firebasestorage.app",
-    messagingSenderId: "612486624059",
-    appId: "1:612486624059:web:fdf017d2d4e175b58c3d1e",
-    measurementId: "G-0CCZ12T7WN"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getDatabase(app);
-  const DB_PATH = "silver_fort_data";
-
-  let isApplyingRemote = false;
-
-  function applyCloudStatus(text, isLocalFallback = false) {
-    if (typeof setStatus === "function") {
-      setStatus(text, isLocalFallback);
-    }
-    const el = document.getElementById("sync-status-text");
-    if (el) {
-      el.textContent = text;
-    }
-  }
-
-  function mergeAndRenderCloudData(remote) {
-    if (!remote || typeof remote !== "object") return;
-    if (typeof treasuryState === "undefined") return;
-
-    isApplyingRemote = true;
-    try {
-      const remoteTs = Number(remote.updatedAt || 0);
-      const localTs = Number(treasuryState.updatedAt || 0);
-
-      const remoteClients = typeof normalizeList === "function"
-        ? normalizeList(remote.clients)
-        : (Array.isArray(remote.clients) ? remote.clients : []);
-      const localClients = typeof normalizeList === "function"
-        ? normalizeList(treasuryState.clients)
-        : (Array.isArray(treasuryState.clients) ? treasuryState.clients : []);
-
-      const mergedClients = typeof mergeClientsSafely === "function"
-        ? (remoteTs >= localTs
-            ? mergeClientsSafely(localClients, remoteClients)
-            : mergeClientsSafely(remoteClients, localClients))
-        : (remoteTs >= localTs ? remoteClients : localClients);
-
-      const remoteTx = typeof normalizeList === "function"
-        ? normalizeList(remote.transactions)
-        : (Array.isArray(remote.transactions) ? remote.transactions : []);
-      const localTx = typeof normalizeList === "function"
-        ? normalizeList(treasuryState.transactions)
-        : (Array.isArray(treasuryState.transactions) ? treasuryState.transactions : []);
-
-      const nextState = Object.assign({}, treasuryState, {
-        clients: mergedClients,
-        transactions: remoteTs >= localTs ? remoteTx : localTx,
-        updatedAt: Math.max(remoteTs, localTs, Date.now())
-      });
-
-      if (typeof FIXED_BRAND_NAME !== "undefined") {
-        nextState.orgName = FIXED_BRAND_NAME;
-      }
-
-      treasuryState = nextState;
-
-      if (typeof saveLocalCache === "function") {
-        saveLocalCache();
-      }
-      if (typeof updateTransferIndicators === "function") {
-        updateTransferIndicators();
-      }
-      if (typeof renderActiveSession === "function") {
-        renderActiveSession();
-      }
-
-      applyCloudStatus("متصل وموثّق ✓", false);
-    } finally {
-      isApplyingRemote = false;
-    }
-  }
-
-  window.saveSilverFortData = async function (payload) {
-    if (isApplyingRemote) return;
-    const dataToSave = payload && typeof payload === "object"
-      ? payload
-      : (typeof treasuryState !== "undefined" ? treasuryState : null);
-
-    if (!dataToSave) return;
-
-    try {
-      const cleanPayload = {
-        ...dataToSave,
-        updatedAt: Number(dataToSave.updatedAt || Date.now()),
-        cloudSyncedAt: serverTimestamp()
-      };
-      await set(ref(db, DB_PATH), cleanPayload);
-      applyCloudStatus("متصل وموثّق ✓", false);
-    } catch (err) {
-      console.error("فشل الحفظ السحابي:", err);
-      applyCloudStatus("وضع محلي نشط", true);
-    }
-  };
-
-  signInAnonymously(auth).catch((error) => {
-    console.error("خطأ في المصادقة المجهولة:", error);
-    applyCloudStatus("وضع محلي نشط", true);
-  });
-
-  onAuthStateChanged(auth, (user) => {
-    if (!user) return;
-    const dataRef = ref(db, DB_PATH);
-    onValue(dataRef, (snapshot) => {
-      const val = snapshot.val();
-      if (val) {
-        mergeAndRenderCloudData(val);
-      } else {
-        applyCloudStatus("متصل وموثّق ✓", false);
-      }
-    }, (error) => {
-      console.error("خطأ في القراءة الفورية:", error);
-      applyCloudStatus("وضع محلي نشط", true);
-    });
-  });
-</script>
+</body>
+</html>
