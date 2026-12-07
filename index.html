@@ -544,7 +544,7 @@
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  const APP_VERSION = "2026.12.07.12-CLOUD";
+  const APP_VERSION = "2026.12.07.13-FX";
   const VERSION_KEY = "silverfort_ui_version";
   const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
 
@@ -769,6 +769,13 @@
     }
   };
 
+  function formatDualTotals(usdVal, tryVal, signPrefix) {
+    const p = signPrefix ? (signPrefix + " ") : "";
+    const u = Number(usdVal || 0).toLocaleString("en-US");
+    const t = Number(tryVal || 0).toLocaleString("en-US");
+    return `🇺🇸 ${p}${u} $  |  🇹🇷 ${p}${t} ₺`;
+  }
+
   function updateTransferIndicators() {
     const session = getSavedSession();
     const isAdmin = Boolean(session && session.role === "admin");
@@ -793,37 +800,48 @@
     const txs = normalizeList(treasuryState.transactions);
 
     if (isAdmin) {
-      if (depLabel) depLabel.textContent = "إيداع / وارد مالي";
-      if (witLabel) witLabel.textContent = "سحب / صادر مالي";
-      let totalDeposits = 0;
-      let totalWithdraws = 0;
+      if (depLabel) depLabel.textContent = "إيداع / وارد مالي (USD / TRY)";
+      if (witLabel) witLabel.textContent = "سحب / صادر مالي (USD / TRY)";
+      let depUsd = 0, depTry = 0, witUsd = 0, witTry = 0;
       txs.forEach(tx => {
         const amt = Number(tx.amount || 0);
-        if (tx.type === "deposit") totalDeposits += amt;
-        else if (tx.type === "withdraw") totalWithdraws += amt;
+        const isTry = String(tx.currency || "USD").toUpperCase() === "TRY";
+        if (tx.type === "deposit") {
+          if (isTry) depTry += amt;
+          else depUsd += amt;
+        } else if (tx.type === "withdraw") {
+          if (isTry) witTry += amt;
+          else witUsd += amt;
+        }
       });
       const totalClientsUsd = clients.reduce((sum, c) => sum + Number(c.usd || 0), 0);
-      if (depEl) depEl.textContent = "+ " + totalDeposits.toLocaleString("en-US") + " $";
-      if (witEl) witEl.textContent = "- " + totalWithdraws.toLocaleString("en-US") + " $";
-      if (balEl) balEl.textContent = totalClientsUsd.toLocaleString("en-US") + " $";
+      const totalClientsTry = clients.reduce((sum, c) => sum + Number(c.try || 0), 0);
+      if (depEl) depEl.textContent = formatDualTotals(depUsd, depTry, "+");
+      if (witEl) witEl.textContent = formatDualTotals(witUsd, witTry, "-");
+      if (balEl) balEl.textContent = formatDualTotals(totalClientsUsd, totalClientsTry, "");
     } else if (activeClient) {
-      if (depLabel) depLabel.textContent = "إيداعاتك / الوارد لك";
-      if (witLabel) witLabel.textContent = "سحوباتك / الصادر منك";
-      let myDeposits = 0;
-      let myWithdraws = 0;
+      if (depLabel) depLabel.textContent = "إيداعاتك / الوارد لك (USD / TRY)";
+      if (witLabel) witLabel.textContent = "سحوباتك / الصادر منك (USD / TRY)";
+      let myDepUsd = 0, myDepTry = 0, myWitUsd = 0, myWitTry = 0;
       txs.forEach(tx => {
         if (String(tx.clientId) !== String(activeClient.id)) return;
         const amt = Number(tx.amount || 0);
-        if (tx.type === "deposit") myDeposits += amt;
-        else if (tx.type === "withdraw") myWithdraws += amt;
+        const isTry = String(tx.currency || "USD").toUpperCase() === "TRY";
+        if (tx.type === "deposit") {
+          if (isTry) myDepTry += amt;
+          else myDepUsd += amt;
+        } else if (tx.type === "withdraw") {
+          if (isTry) myWitTry += amt;
+          else myWitUsd += amt;
+        }
       });
-      if (depEl) depEl.textContent = "+ " + myDeposits.toLocaleString("en-US") + " $";
-      if (witEl) witEl.textContent = "- " + myWithdraws.toLocaleString("en-US") + " $";
+      if (depEl) depEl.textContent = formatDualTotals(myDepUsd, myDepTry, "+");
+      if (witEl) witEl.textContent = formatDualTotals(myWitUsd, myWitTry, "-");
     } else {
-      if (depLabel) depLabel.textContent = "إيداع / وارد مالي";
-      if (witLabel) witLabel.textContent = "سحب / صادر مالي";
-      if (depEl) depEl.textContent = "0 $";
-      if (witEl) witEl.textContent = "0 $";
+      if (depLabel) depLabel.textContent = "إيداع / وارد مالي (USD / TRY)";
+      if (witLabel) witLabel.textContent = "سحب / صادر مالي (USD / TRY)";
+      if (depEl) depEl.textContent = formatDualTotals(0, 0, "+");
+      if (witEl) witEl.textContent = formatDualTotals(0, 0, "-");
     }
   }
 
@@ -1257,18 +1275,23 @@
     const allClientTxs = normalizeList(treasuryState.transactions).filter(
       tx => String(tx.clientId) === String(client.id)
     );
-    let totalDep = 0;
-    let totalWit = 0;
+    let totalDep = 0, totalDepTry = 0, totalWit = 0, totalWitTry = 0;
     allClientTxs.forEach(tx => {
       const amt = Number(tx.amount || 0);
-      if (tx.type === "deposit") totalDep += amt;
-      else if (tx.type === "withdraw") totalWit += amt;
+      const isTry = String(tx.currency || "USD").toUpperCase() === "TRY";
+      if (tx.type === "deposit") {
+        if (isTry) totalDepTry += amt;
+        else totalDep += amt;
+      } else if (tx.type === "withdraw") {
+        if (isTry) totalWitTry += amt;
+        else totalWit += amt;
+      }
     });
 
     const depEl = document.getElementById("stmtTotalDeposits");
     const witEl = document.getElementById("stmtTotalWithdraws");
-    if (depEl) depEl.textContent = "+ " + totalDep.toLocaleString("en-US") + " $";
-    if (witEl) witEl.textContent = "- " + totalWit.toLocaleString("en-US") + " $";
+    if (depEl) depEl.textContent = formatDualTotals(totalDep, totalDepTry, "+");
+    if (witEl) witEl.textContent = formatDualTotals(totalWit, totalWitTry, "-");
 
     const filterEl = document.getElementById("clientStatementFilter");
     const filterVal = filterEl ? filterEl.value : "all";
