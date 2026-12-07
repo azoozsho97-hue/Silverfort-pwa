@@ -346,12 +346,9 @@
       <h2>⇄ تحويل رصيد إلى عميل آخر</h2>
       <div class="grid">
         <div>
-          <label>اختر العميل المستلم (الاسم أو اسم المستخدم)</label>
-          <select id="transferRecipientSelect"></select>
-        </div>
-        <div>
-          <label>أو اكتب اسم مستخدم العميل المستلم مباشرة</label>
-          <input type="text" id="transferRecipientManual" placeholder="مثال: client_user" />
+          <label>اسم العميل المستلم أو اسم المستخدم (كما هو مسجل بالنظام)</label>
+          <input type="text" id="transferRecipientManual" placeholder="أدخل الاسم الكامل أو اسم المستخدم بدقة" autocomplete="off" />
+          <div style="font-size:0.76rem;color:var(--muted);margin-top:4px;">🔒 حفاظاً على سرية العملاء، لا تُعرض قائمة بالأسماء؛ أدخل اسم المستلم أو معرفه بدقة.</div>
         </div>
         <div>
           <label>اختر العملة قبل الإرسال</label>
@@ -584,7 +581,7 @@
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  const APP_VERSION = "2026.12.07.14-UI";
+  const APP_VERSION = "2026.12.07.15-PRIVACY";
   const VERSION_KEY = "silverfort_ui_version";
   const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
 
@@ -1186,20 +1183,7 @@
     showMsg("loginMsg", "بيانات الدخول غير صحيحة.", false);
   };
 
-  function populateRecipientDropdown(currentClient) {
-    const sel = document.getElementById("transferRecipientSelect");
-    if (!sel) return;
-    const others = normalizeList(treasuryState.clients).filter(
-      c => String(c.id) !== String(currentClient.id) && (!c.status || c.status === "active")
-    );
-    if (!others.length) {
-      sel.innerHTML = '<option value="">لا يوجد عملاء آخرون متاحون</option>';
-      return;
-    }
-    sel.innerHTML = '<option value="">-- اختر عميلاً من القائمة --</option>' + others.map(c =>
-      `<option value="${c.username}">${c.name || c.username} (@${c.username})</option>`
-    ).join("");
-  }
+
 
   window.updateTransferCurrencyHint = function () {
     const session = getSavedSession();
@@ -1238,22 +1222,30 @@
       return;
     }
 
-    const selectedUser = String(document.getElementById("transferRecipientSelect").value || "").trim();
-    const manualUser = String(document.getElementById("transferRecipientManual").value || "").trim();
-    const targetUsername = manualUser || selectedUser;
+    const targetQuery = String(document.getElementById("transferRecipientManual").value || "").trim().replace(/\s+/g, " ");
     const currency = String(document.getElementById("transferCurrency").value || "USD").toUpperCase() === "TRY" ? "TRY" : "USD";
     const sym = getCurrencySymbol(currency);
     const amount = Number(document.getElementById("transferAmount").value);
     const note = String(document.getElementById("transferNote").value || "").trim();
 
-    if (!targetUsername) {
-      showMsg("clientTransferMsg", "يرجى اختيار العميل المستلم أو إدخال اسم المستخدم الخاص به.", false);
+    if (!targetQuery) {
+      showMsg("clientTransferMsg", "يرجى كتابة اسم العميل المستلم أو اسم المستخدم الخاص به بدقة.", false);
       return;
     }
 
-    const recipient = clients.find(
-      c => String(c.username || "").trim().toLowerCase() === targetUsername.toLowerCase()
-    );
+    const normalizedQuery = targetQuery.toLowerCase();
+    const matchingRecipients = clients.filter(c => {
+      const u = String(c.username || "").trim().toLowerCase();
+      const n = String(c.name || "").trim().replace(/\s+/g, " ").toLowerCase();
+      return (u && u === normalizedQuery) || (n && n === normalizedQuery);
+    });
+
+    if (matchingRecipients.length > 1) {
+      showMsg("clientTransferMsg", "يوجد أكثر من حساب بنفس الاسم؛ يرجى إدخال اسم المستخدم (Username) الخاص بالمستلم بدقة.", false);
+      return;
+    }
+
+    const recipient = matchingRecipients[0] || null;
 
     if (!recipient) {
       showMsg("clientTransferMsg", "لم يتم العثور على عميل بهذا الاسم.", false);
@@ -1262,6 +1254,11 @@
 
     if (String(recipient.id) === String(sender.id)) {
       showMsg("clientTransferMsg", "لا يمكنك التحويل إلى حسابك نفسه.", false);
+      return;
+    }
+
+    if (recipient.status && recipient.status !== "active") {
+      showMsg("clientTransferMsg", "حساب المستلم غير نشط حالياً ولا يمكن التحويل إليه.", false);
       return;
     }
 
@@ -1314,7 +1311,6 @@
       document.getElementById("transferAmount").value = "";
       document.getElementById("transferNote").value = "";
       document.getElementById("transferRecipientManual").value = "";
-      document.getElementById("transferRecipientSelect").value = "";
       renderActiveSession();
       showMsg("clientTransferMsg", "تم تحويل " + getCurrencyFlag(currency) + " " + amount.toLocaleString("en-US") + " " + sym + " (" + currency + ") إلى " + (recipient.name || recipient.username) + " وحفظه سحابياً ✓", true);
     } catch (e) {
@@ -1493,7 +1489,6 @@
         }
       }
 
-      populateRecipientDropdown(client);
       renderClientTransactions(client);
     }
   }
