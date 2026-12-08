@@ -565,40 +565,56 @@
     </div>
 
     <div class="card">
-      <h2>قائمة العملاء والأرصدة والمطابقة وكشف الحساب</h2>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>الاسم</th>
-              <th>اسم المستخدم</th>
-              <th>الرصيد (USD / TRY)</th>
-              <th>حالة المطابقة</th>
-              <th>إجراءات الإدارة (مطابقة / كشف حساب)</th>
-            </tr>
-          </thead>
-          <tbody id="clientsTableBody"></tbody>
-        </table>
+      <h2>بحث سريع عن عميل (مطابقة / كشف حساب)</h2>
+      <div class="grid">
+        <div>
+          <label>ابحث باسم العميل أو اسم المستخدم</label>
+          <input type="text" id="adminClientSearchInput" placeholder="اكتب اسم العميل..." oninput="renderAdminQuickSearchClient()" autocomplete="off" />
+        </div>
       </div>
+      <div id="adminQuickSearchResult" style="margin-top:12px;"></div>
       <div id="adminReconcileMsg" class="msg"></div>
-    </div>
 
-    <div class="card">
-      <h2>سجل التحويلات المالية الأخيرة</h2>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>العميل</th>
-              <th>الاتجاه / النوع</th>
-              <th>المبلغ</th>
-              <th>البيان</th>
-              <th>التاريخ</th>
-              <th>واتساب</th>
-            </tr>
-          </thead>
-          <tbody id="adminTxTableBody"></tbody>
-        </table>
+      <div class="row-actions" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+        <button type="button" class="secondary btn-sm" id="toggleClientsListBtn" onclick="toggleAdminSection('adminClientsListWrapper', 'toggleClientsListBtn', 'قائمة جميع العملاء')">👁️ إظهار قائمة جميع العملاء</button>
+        <button type="button" class="secondary btn-sm" id="toggleTxLogBtn" onclick="toggleAdminSection('adminTxLogWrapper', 'toggleTxLogBtn', 'سجل التحويلات المالية الأخيرة')">👁️ إظهار سجل التحويلات المالية الأخيرة</button>
+      </div>
+
+      <div id="adminClientsListWrapper" class="hidden" style="margin-top:14px;">
+        <h3 style="margin:0 0 8px;font-size:0.95rem;color:#e2e8f0;">قائمة جميع العملاء والأرصدة</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>الاسم</th>
+                <th>اسم المستخدم</th>
+                <th>الرصيد (USD / TRY)</th>
+                <th>حالة المطابقة</th>
+                <th>إجراءات الإدارة (مطابقة / كشف حساب)</th>
+              </tr>
+            </thead>
+            <tbody id="clientsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="adminTxLogWrapper" class="hidden" style="margin-top:14px;">
+        <h3 style="margin:0 0 8px;font-size:0.95rem;color:#e2e8f0;">سجل التحويلات المالية الأخيرة</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>العميل</th>
+                <th>الاتجاه / النوع</th>
+                <th>المبلغ</th>
+                <th>البيان</th>
+                <th>التاريخ</th>
+                <th>واتساب</th>
+              </tr>
+            </thead>
+            <tbody id="adminTxTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -1607,6 +1623,61 @@
     }
   }
 
+  window.toggleAdminSection = function (wrapperId, btnId, labelText) {
+    const wrapper = document.getElementById(wrapperId);
+    const btn = document.getElementById(btnId);
+    if (!wrapper || !btn) return;
+    const isHidden = wrapper.classList.contains("hidden");
+    if (isHidden) {
+      wrapper.classList.remove("hidden");
+      btn.textContent = "🙈 إخفاء " + labelText;
+    } else {
+      wrapper.classList.add("hidden");
+      btn.textContent = "👁️ إظهار " + labelText;
+    }
+  };
+
+  window.renderAdminQuickSearchClient = function () {
+    const input = document.getElementById("adminClientSearchInput");
+    const box = document.getElementById("adminQuickSearchResult");
+    if (!input || !box) return;
+    const q = String(input.value || "").trim().toLowerCase();
+    if (!q) {
+      box.innerHTML = "";
+      return;
+    }
+    const clients = normalizeList(treasuryState.clients);
+    const matches = clients.filter(c => {
+      const n = String(c.name || "").toLowerCase();
+      const u = String(c.username || "").toLowerCase();
+      return n.includes(q) || u.includes(q);
+    });
+    if (!matches.length) {
+      box.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">لا يوجد عميل مطابق لبحثك.</div>';
+      return;
+    }
+    box.innerHTML = matches.map(c => {
+      const hasRec = Boolean(c.lastReconciledAt);
+      const isMatched = hasRec && Number(c.lastReconciledBalance) === Number(c.usd || 0);
+      const recBadge = hasRec
+        ? `<span class="reconcile-badge ${isMatched ? "" : "reconcile-warn"}">${isMatched ? "✓ مطابق" : "⚠ بعد المطابقة"} (${formatDate(c.lastReconciledAt)})</span>`
+        : `<span style="color:var(--muted);font-size:0.8rem;">غير مطابق</span>`;
+      return `
+        <div class="stat-box" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <div style="font-weight:800;color:#fff;font-size:0.98rem;">${c.name || "-"} <span style="color:var(--muted);font-size:0.82rem;">(@${c.username || "-"})</span></div>
+            <div style="font-weight:700;color:#22c55e;margin-top:4px;">🇺🇸 ${Number(c.usd || 0).toLocaleString("en-US")} $ <span style="color:var(--gold);margin-right:8px;">🇹🇷 ${Number(c.try || 0).toLocaleString("en-US")} ₺</span></div>
+            <div style="margin-top:4px;">${recBadge}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="success btn-sm" onclick="onAdminReconcileClient('${c.id}')">✓ مطابقة</button>
+            <button class="btn-whatsapp btn-sm" onclick="adminShareClientWhatsApp('${c.id}')">💬 كشف حساب واتساب</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  };
+
   function renderAdminPanel() {
     const adminUsdEl = document.getElementById("adminTreasuryUsdBalance");
     const adminTryEl = document.getElementById("adminTreasuryTryBalance");
@@ -1667,6 +1738,7 @@
         `;
       }).join("");
     }
+    renderAdminQuickSearchClient();
   }
 
   let lastNewClientWelcomeText = "";
