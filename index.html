@@ -2,7 +2,12 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Silver Fort" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
@@ -28,9 +33,11 @@
       margin: 0;
       background: linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
       color: var(--text);
-      padding: 16px;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
       line-height: 1.55;
       min-height: 100vh;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: rgba(56, 189, 248, 0.18);
     }
     .container { max-width: 940px; margin: 0 auto; }
 
@@ -185,12 +192,15 @@
     label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 5px; }
     input, select {
       width: 100%;
-      padding: 10px 12px;
+      padding: 11px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text);
-      font-size: 0.95rem;
+      font-size: 16px;
+      -webkit-appearance: none;
+      appearance: none;
+      touch-action: manipulation;
     }
     button, .btn-link {
       background: var(--accent);
@@ -206,6 +216,9 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
     }
     button.secondary, .btn-link.secondary { background: var(--card-light); color: var(--text); border: 1px solid var(--border); }
     button.success { background: var(--success); color: #052e16; }
@@ -1292,12 +1305,38 @@
     if (box) box.classList.remove("hidden");
   }
 
+  async function copyTextSafe(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {}
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "0";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
   window.copyLastClientTransferReceipt = async function () {
     if (!lastClientTransferReceiptText) return;
-    try {
-      await navigator.clipboard.writeText(lastClientTransferReceiptText);
+    const ok = await copyTextSafe(lastClientTransferReceiptText);
+    if (ok) {
       showMsg("clientTransferReceiptCopyMsg", "تم نسخ إشعار التحويل؛ يمكنك لصقه وإرساله للعميل المستلم ✓", true);
-    } catch (e) {
+    } else {
       showMsg("clientTransferReceiptCopyMsg", "تعذر النسخ التلقائي؛ انسخ النص الظاهر يدوياً.", false);
     }
   };
@@ -1390,8 +1429,12 @@
 
     const fieldKey = currency === "TRY" ? "try" : "usd";
     const senderBal = Number(sender[fieldKey] || 0);
-    if (amount > senderBal) {
-      showMsg("clientTransferMsg", "رصيدك المتوفر بعملة " + getCurrencyFlag(currency) + " " + currency + " غير كافٍ لإتمام هذا التحويل.", false);
+    if (senderBal <= 0 || amount > senderBal) {
+      showMsg(
+        "clientTransferMsg",
+        "تنبيه: الرصيد المتوفر غير كافٍ (المتوفر: " + getCurrencyFlag(currency) + " " + senderBal.toLocaleString("en-US") + " " + sym + "). لا يمكن التحويل إلا ضمن رصيدك المتوفر فقط.",
+        false
+      );
       return;
     }
 
@@ -1531,10 +1574,10 @@
       lines.push((i + 1) + ") [" + kind + "] " + valStr + " | " + (tx.note || "-") + " | " + formatDate(tx.createdAt));
     });
     const text = lines.join("\n");
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyTextSafe(text);
+    if (ok) {
       showMsg("clientStatementMsg", "تم نسخ كشف الحساب الموحد بالكامل ✓", true);
-    } catch (e) {
+    } else {
       showMsg("clientStatementMsg", "تعذر النسخ التلقائي؛ يرجى المحاولة مرة أخرى.", false);
     }
   };
@@ -1768,10 +1811,10 @@
 
   window.copyLastNewClientWelcome = async function () {
     if (!lastNewClientWelcomeText) return;
-    try {
-      await navigator.clipboard.writeText(lastNewClientWelcomeText);
+    const ok = await copyTextSafe(lastNewClientWelcomeText);
+    if (ok) {
       showMsg("newClientWelcomeCopyMsg", "تم نسخ الرسالة الترحيبية وبيانات العميل بنجاح ✓", true);
-    } catch (e) {
+    } else {
       showMsg("newClientWelcomeCopyMsg", "تعذر النسخ التلقائي؛ انسخ النص الظاهر يدوياً.", false);
     }
   };
@@ -1890,11 +1933,6 @@
     }
 
     const currentBal = Number(client[fieldKey] || 0);
-    if (type === "withdraw" && amount > currentBal) {
-      showMsg("adminTxMsg", "رصيد العميل بهذه العملة غير كافٍ للخصم.", false);
-      return;
-    }
-
     client[fieldKey] = type === "deposit" ? currentBal + amount : currentBal - amount;
     treasuryState.clients = clients;
 
@@ -1916,7 +1954,11 @@
       document.getElementById("txAmount").value = "";
       document.getElementById("txNote").value = "";
       renderAdminPanel();
-      showMsg("adminTxMsg", "تم تنفيذ التحويل وحفظه تلقائياً في السحابة ✓", true);
+      const updatedBal = Number(client[fieldKey] || 0);
+      const debtNote = updatedBal < 0
+        ? " (تنبيه: رصيد العميل الآن سالب / مديونية: " + getCurrencyFlag(currency) + " " + updatedBal.toLocaleString("en-US") + " " + getCurrencySymbol(currency) + ")"
+        : "";
+      showMsg("adminTxMsg", "تم تنفيذ التحويل وحفظه تلقائياً في السحابة ✓" + debtNote, true);
     } catch (e) {
       showMsg("adminTxMsg", "تعذر إتمام الحفظ السحابي الآمن؛ يرجى المحاولة مرة أخرى.", false);
     }
