@@ -578,14 +578,19 @@
     </div>
 
     <div class="card">
-      <h2>بحث سريع عن عميل (مطابقة / كشف حساب)</h2>
+      <h2>كشف حساب عميل سريع (أرسل إلى / جاءه من)</h2>
       <div class="grid">
         <div>
-          <label>ابحث باسم العميل أو اسم المستخدم</label>
-          <input type="text" id="adminClientSearchInput" placeholder="اكتب اسم العميل..." oninput="renderAdminQuickSearchClient()" autocomplete="off" />
+          <label>اكتب اسم العميل أو اسم المستخدم ثم اضغط (كشف حساب)</label>
+          <input type="text" id="adminClientSearchInput" placeholder="مثال: أحمد أو ahmad_01..." oninput="renderAdminQuickSearchClient()" onkeydown="if(event.key==='Enter'){event.preventDefault();openQuickClientStatement();}" autocomplete="off" />
         </div>
       </div>
+      <div class="row-actions">
+        <button type="button" onclick="openQuickClientStatement()">📄 كشف حساب</button>
+        <button type="button" class="secondary" onclick="clearQuickClientStatement()">مسح</button>
+      </div>
       <div id="adminQuickSearchResult" style="margin-top:12px;"></div>
+      <div id="adminClientStatementPanel" class="hidden" style="margin-top:12px;background:var(--bg);border:1px solid var(--accent);border-radius:12px;padding:14px;"></div>
       <div id="adminReconcileMsg" class="msg"></div>
 
       <div class="row-actions" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
@@ -612,17 +617,24 @@
       </div>
 
       <div id="adminTxLogWrapper" class="hidden" style="margin-top:14px;">
-        <h3 style="margin:0 0 8px;font-size:0.95rem;color:#e2e8f0;">سجل التحويلات المالية الأخيرة</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h3 style="margin:0;font-size:0.95rem;color:#e2e8f0;">سجل التحويلات المالية الأخيرة</h3>
+          <select id="adminTxFilterSelect" onchange="renderAdminPanel()" style="width:auto;min-width:210px;padding:6px 10px;font-size:0.84rem;">
+            <option value="all">جميع الحركات (إيداع / سحب / تحويلات)</option>
+            <option value="p2p">تحويلات بين العملاء فقط (من ← إلى)</option>
+          </select>
+        </div>
+        <div id="adminTxDetailBox" class="hidden" style="margin-bottom:10px;background:var(--bg);border:1px solid var(--accent);border-radius:12px;padding:12px;"></div>
         <div style="overflow-x:auto;">
           <table>
             <thead>
               <tr>
-                <th>العميل</th>
+                <th>العميل / الطرف الآخر</th>
                 <th>الاتجاه / النوع</th>
                 <th>المبلغ</th>
-                <th>البيان</th>
+                <th>التفصيل (مرسل ← مستلم / البيان)</th>
                 <th>التاريخ</th>
-                <th>واتساب</th>
+                <th>إجراءات</th>
               </tr>
             </thead>
             <tbody id="adminTxTableBody"></tbody>
@@ -811,6 +823,35 @@
     const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(clientId));
     if (!client) return;
     openWhatsAppWithText(buildClientStatementText(client), client.phone || "");
+  };
+
+  window.inspectAdminTxDetail = function (txId) {
+    if (!isAdminSession()) return;
+    const box = document.getElementById("adminTxDetailBox");
+    if (!box) return;
+    const tx = normalizeList(treasuryState.transactions).find(t => String(t.id) === String(txId));
+    if (!tx) return;
+    const isDep = tx.type === "deposit";
+    const amt = Number(tx.amount || 0);
+    const curr = String(tx.currency || "USD").toUpperCase() === "TRY" ? "TRY" : "USD";
+    const routeHtml = (tx.senderName || tx.recipientName)
+      ? `<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.25);font-size:0.86rem;">
+           <strong>مسار التحويل:</strong> المرسل: <span style="color:#fff;">${tx.senderName || "-"}</span> (${tx.senderUsername ? "@" + tx.senderUsername : ""}) ← المستلم: <span style="color:var(--gold);">${tx.recipientName || "-"}</span> (${tx.recipientUsername ? "@" + tx.recipientUsername : ""})
+         </div>`
+      : "";
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+        <strong style="color:var(--accent);font-size:0.92rem;">📄 تفصيل الحركة المالية</strong>
+        <button type="button" class="secondary btn-sm" onclick="document.getElementById('adminTxDetailBox').classList.add('hidden')">إغلاق</button>
+      </div>
+      <div style="font-size:0.86rem;color:#e2e8f0;">
+        <div><strong>الحساب المتأثر:</strong> ${tx.clientName || tx.clientId || "-"} | <strong>النوع:</strong> ${amt === 0 ? "مطابقة" : (isDep ? "إيداع / وارد (+)" : "سحب / صادر (-)")}</div>
+        <div style="margin-top:4px;"><strong>المبلغ:</strong> ${amt === 0 ? "-" : (getCurrencyFlag(curr) + " " + (isDep ? "+" : "-") + amt.toLocaleString("en-US") + " " + getCurrencySymbol(curr) + " (" + curr + ")")} | <strong>التاريخ:</strong> ${formatDate(tx.createdAt)}</div>
+        <div style="margin-top:4px;"><strong>البيان / الملاحظة:</strong> ${tx.note || "-"}</div>
+        ${routeHtml}
+      </div>
+    `;
+    box.classList.remove("hidden");
   };
 
   window.shareSingleTxWhatsApp = function (txId) {
@@ -1453,15 +1494,25 @@
     const now = Date.now();
     const txs = normalizeList(treasuryState.transactions);
     const baseNote = note ? note + " — " : "";
+    const senderLabel = (sender.name || sender.username) + " (@" + sender.username + ")";
+    const recipientLabel = (recipient.name || recipient.username) + " (@" + recipient.username + ")";
 
     txs.unshift({
       id: "tx_out_" + now,
       clientId: sender.id,
       clientName: sender.name || sender.username,
+      channel: "p2p_transfer",
+      senderId: sender.id,
+      senderName: sender.name || sender.username,
+      senderUsername: sender.username,
+      recipientId: recipient.id,
+      recipientName: recipient.name || recipient.username,
+      recipientUsername: recipient.username,
+      counterpartyLabel: "إلى: " + recipientLabel,
       type: "withdraw",
       amount: amount,
       currency: currency,
-      note: baseNote + "تحويل إلى: " + (recipient.name || recipient.username),
+      note: baseNote + "تحويل إلى: " + recipientLabel,
       createdAt: now
     });
 
@@ -1469,10 +1520,18 @@
       id: "tx_in_" + now,
       clientId: recipient.id,
       clientName: recipient.name || recipient.username,
+      channel: "p2p_transfer",
+      senderId: sender.id,
+      senderName: sender.name || sender.username,
+      senderUsername: sender.username,
+      recipientId: recipient.id,
+      recipientName: recipient.name || recipient.username,
+      recipientUsername: recipient.username,
+      counterpartyLabel: "من: " + senderLabel,
       type: "deposit",
       amount: amount,
       currency: currency,
-      note: baseNote + "تحويل من: " + (sender.name || sender.username),
+      note: baseNote + "تحويل من: " + senderLabel,
       createdAt: now
     });
 
@@ -1680,6 +1739,107 @@
     }
   };
 
+  function resolvePartyFlowText(tx, client) {
+    const isDep = tx.type === "deposit";
+    const noteStr = String(tx.note || "");
+    if (isDep) {
+      const fromParty = tx.senderName || tx.senderUsername || (noteStr.includes("تحويل من:") ? noteStr.split("تحويل من:")[1].split("—")[0].trim() : "الإدارة / الصندوق");
+      return "📥 جاءه من: " + fromParty;
+    } else {
+      const toParty = tx.recipientName || tx.recipientUsername || (noteStr.includes("تحويل إلى:") ? noteStr.split("تحويل إلى:")[1].split("—")[0].trim() : "الإدارة / سحب");
+      return "📤 أرسل إلى: " + toParty;
+    }
+  }
+
+  window.showAdminClientStatement = function (clientId) {
+    if (!isAdminSession()) return;
+    const panel = document.getElementById("adminClientStatementPanel");
+    if (!panel) return;
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(clientId));
+    if (!client) return;
+
+    const clientTxs = normalizeList(treasuryState.transactions)
+      .filter(tx => String(tx.clientId) === String(client.id) && Number(tx.amount || 0) > 0);
+
+    const rowsHtml = clientTxs.length
+      ? clientTxs.map((tx, idx) => {
+          const isDep = tx.type === "deposit";
+          const amt = Number(tx.amount || 0);
+          const flowText = resolvePartyFlowText(tx, client);
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td class="${isDep ? "tx-in" : "tx-out"}" style="font-weight:800;">${flowText}</td>
+              <td class="${isDep ? "tx-in" : "tx-out"}">${getCurrencyFlag(tx.currency)} ${isDep ? "+" : "-"}${amt.toLocaleString("en-US")} ${getCurrencySymbol(tx.currency)}</td>
+              <td>${tx.note || "-"}</td>
+              <td>${formatDate(tx.createdAt)}</td>
+            </tr>
+          `;
+        }).join("")
+      : '<tr><td colspan="5" style="color:var(--muted);text-align:center;">لا توجد حركات مالية لهذا العميل</td></tr>';
+
+    panel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <div>
+          <strong style="color:var(--accent);font-size:1rem;">📄 كشف حساب: ${client.name || client.username}</strong>
+          <span style="color:var(--muted);font-size:0.82rem;">(@${client.username})</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn-whatsapp btn-sm" onclick="adminShareClientWhatsApp('${client.id}')">💬 واتساب</button>
+          <button type="button" class="secondary btn-sm" onclick="clearQuickClientStatement()">إغلاق</button>
+        </div>
+      </div>
+      <div style="font-size:0.9rem;font-weight:700;margin-bottom:8px;">
+        الرصيد الحالي: <span style="color:#22c55e;">🇺🇸 ${Number(client.usd || 0).toLocaleString("en-US")} $</span> |
+        <span style="color:var(--gold);">🇹🇷 ${Number(client.try || 0).toLocaleString("en-US")} ₺</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>المسار (أرسل إلى / جاءه من)</th>
+              <th>المبلغ</th>
+              <th>البيان</th>
+              <th>التاريخ</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+    panel.classList.remove("hidden");
+  };
+
+  window.openQuickClientStatement = function () {
+    if (!isAdminSession()) return;
+    const input = document.getElementById("adminClientSearchInput");
+    const q = String((input && input.value) || "").trim().toLowerCase();
+    const clients = normalizeList(treasuryState.clients);
+    if (!q) {
+      showMsg("adminReconcileMsg", "اكتب اسم العميل أولاً ثم اضغط (كشف حساب).", false);
+      return;
+    }
+    const match = clients.find(c =>
+      String(c.name || "").toLowerCase().includes(q) ||
+      String(c.username || "").toLowerCase().includes(q)
+    );
+    if (!match) {
+      showMsg("adminReconcileMsg", "لم يتم العثور على عميل بهذا الاسم.", false);
+      return;
+    }
+    showMsg("adminReconcileMsg", "", true);
+    window.showAdminClientStatement(match.id);
+  };
+
+  window.clearQuickClientStatement = function () {
+    const panel = document.getElementById("adminClientStatementPanel");
+    if (panel) {
+      panel.innerHTML = "";
+      panel.classList.add("hidden");
+    }
+  };
+
   window.renderAdminQuickSearchClient = function () {
     const input = document.getElementById("adminClientSearchInput");
     const box = document.getElementById("adminQuickSearchResult");
@@ -1713,8 +1873,9 @@
             <div style="margin-top:4px;">${recBadge}</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn-sm" onclick="showAdminClientStatement('${c.id}')">📄 كشف حساب</button>
             <button class="success btn-sm" onclick="onAdminReconcileClient('${c.id}')">✓ مطابقة</button>
-            <button class="btn-whatsapp btn-sm" onclick="adminShareClientWhatsApp('${c.id}')">💬 كشف حساب واتساب</button>
+            <button class="btn-whatsapp btn-sm" onclick="adminShareClientWhatsApp('${c.id}')">💬 واتساب</button>
           </div>
         </div>
       `;
@@ -1762,21 +1923,43 @@
       `;
     }).join("");
 
-    const txs = normalizeList(treasuryState.transactions).slice(0, 20);
+    const filterEl = document.getElementById("adminTxFilterSelect");
+    const txFilter = filterEl ? filterEl.value : "all";
+    const allTxs = normalizeList(treasuryState.transactions);
+    const filteredTxs = txFilter === "p2p"
+      ? allTxs.filter(t => t.channel === "p2p_transfer" || (t.note && (String(t.note).includes("تحويل إلى:") || String(t.note).includes("تحويل من:"))))
+      : allTxs;
+    const txs = filteredTxs.slice(0, 25);
+
     if (!txs.length) {
-      txBody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);text-align:center;">لا توجد تحويلات مالية مسجلة بعد</td></tr>';
+      txBody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);text-align:center;">لا توجد تحويلات مالية مطابقة للعرض</td></tr>';
     } else {
       txBody.innerHTML = txs.map(tx => {
         const isDep = tx.type === "deposit";
         const amt = Number(tx.amount || 0);
+        const hasParties = Boolean(tx.senderName || tx.recipientName);
+        const routeBadge = hasParties
+          ? `<div style="font-size:0.8rem;color:var(--accent);font-weight:700;margin-top:2px;">⇄ المرسل: ${tx.senderName || tx.senderUsername || "-"} ← المستلم: ${tx.recipientName || tx.recipientUsername || "-"}</div>`
+          : "";
         return `
           <tr>
-            <td>${tx.clientName || tx.clientId || "-"}</td>
+            <td>
+              <div style="font-weight:700;">${tx.clientName || tx.clientId || "-"}</div>
+              ${tx.counterpartyLabel ? `<div style="font-size:0.78rem;color:var(--muted);">${tx.counterpartyLabel}</div>` : ""}
+            </td>
             <td class="${isDep ? "tx-in" : "tx-out"}">${amt === 0 ? "✓ مطابقة" : (isDep ? "↓ إيداع / وارد" : "↑ سحب / صادر")}</td>
             <td class="${isDep ? "tx-in" : "tx-out"}">${amt === 0 ? "-" : (getCurrencyFlag(tx.currency) + " " + (isDep ? "+" : "-") + amt.toLocaleString("en-US") + " " + getCurrencySymbol(tx.currency))}</td>
-            <td>${tx.note || "-"}</td>
+            <td>
+              <div>${tx.note || "-"}</div>
+              ${routeBadge}
+            </td>
             <td>${formatDate(tx.createdAt)}</td>
-            <td><button class="btn-whatsapp btn-sm" onclick="shareSingleTxWhatsApp('${tx.id}')">واتساب</button></td>
+            <td>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button class="secondary btn-sm" onclick="inspectAdminTxDetail('${tx.id}')">تفاصيل</button>
+                <button class="btn-whatsapp btn-sm" onclick="shareSingleTxWhatsApp('${tx.id}')">واتساب</button>
+              </div>
+            </td>
           </tr>
         `;
       }).join("");
