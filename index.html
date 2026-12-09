@@ -663,7 +663,7 @@
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  const APP_VERSION = "2026.12.09.16-STABLE";
+  const APP_VERSION = "2026.12.09.17-CLEAN";
   const VERSION_KEY = "silverfort_ui_version";
   const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
 
@@ -2181,16 +2181,16 @@
     const amtFormatted = Number(amount || 0).toLocaleString("en-US");
     const remFormatted = Number(remainingBalance || 0).toLocaleString("en-US");
     const lines = [
-      "Silver Fort — إشعار اقتطاع من الحساب",
-      "العميل: " + (client.name || client.username),
-      "تم اقتطاع مبلغ: " + flag + " " + amtFormatted + " " + sym + " (" + currency + ") من حسابكم",
-      "التاريخ والساعة: " + formatDate(timestamp),
-      "المبلغ المتبقي في رصيدكم: " + flag + " " + remFormatted + " " + sym + " (" + currency + ")"
+      "*Silver Fort — إشعار اقتطاع*",
+      "• العميل: " + (client.name || client.username),
+      "• المقتطع: *" + flag + " " + amtFormatted + " " + sym + "*",
+      "• المتبقي: *" + flag + " " + remFormatted + " " + sym + "*",
+      "• التاريخ: " + formatDate(timestamp)
     ];
     if (note) {
-      lines.push("البيان: " + note);
+      lines.push("• البيان: " + note);
     }
-    return lines.join("\\n");
+    return lines.join("\n");
   }
 
   function displayLastDeductionNotice(client, currency, amount, remainingBalance, note, timestamp) {
