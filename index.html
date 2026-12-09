@@ -398,52 +398,25 @@
       </div>
     </div>
 
-    <!-- كشف حساب موحد للعميل يشمل عمليات السحب والإيداع والتحويلات في كشف واحد -->
+    <!-- كشف حساب العميل (مطابق لأسلوب زر كشف حساب الصادر والوارد في واجهة العملاء فقط) -->
     <div class="card" id="clientUnifiedStatementCard">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <h2 style="margin:0;">كشف حساب موحد (السحب والإيداع والتحويلات)</h2>
+        <h2 style="margin:0;">كشف حساب العميل</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-sm" id="toggleClientFlowBtn" onclick="toggleClientFlowStatement()">📄 كشف حساب حركات صادر ووارد</button>
           <select id="clientStatementFilter" onchange="renderActiveSession()" style="width:auto;min-width:165px;padding:7px 10px;font-size:0.85rem;">
-            <option value="all">كافة العمليات (إيداع وسحب)</option>
-            <option value="deposit">عمليات الإيداع / الوارد فقط</option>
-            <option value="withdraw">عمليات السحب / الصادر فقط</option>
+            <option value="all">كافة العمليات (صادر ووارد)</option>
+            <option value="deposit">الوارد فقط (+)</option>
+            <option value="withdraw">الصادر فقط (-)</option>
           </select>
-          <button class="secondary btn-sm" onclick="copyClientUnifiedStatement()">📋 نسخ كشف الحساب</button>
-          <button class="secondary btn-sm" onclick="printClientUnifiedStatement()">🖨️ طباعة الكشف</button>
-        </div>
-      </div>
-
-      <div class="grid" style="margin-top:12px;">
-        <div class="stat-box">
-          <div style="color:var(--muted);font-size:0.8rem;">إجمالي الإيداعات / الوارد</div>
-          <div class="val" style="font-size:1.15rem;color:var(--success);" id="stmtTotalDeposits">+ 0 $</div>
-        </div>
-        <div class="stat-box">
-          <div style="color:var(--muted);font-size:0.8rem;">إجمالي السحوبات / الصادر</div>
-          <div class="val" style="font-size:1.15rem;color:var(--danger);" id="stmtTotalWithdraws">- 0 $</div>
-        </div>
-        <div class="stat-box">
-          <div style="color:var(--muted);font-size:0.8rem;">عدد العمليات في الكشف</div>
-          <div class="val" style="font-size:1.15rem;color:var(--accent);" id="stmtTxCount">0</div>
+          <button type="button" class="secondary btn-sm" onclick="copyClientUnifiedStatement()">📋 نسخ الكشف</button>
+          <button type="button" class="secondary btn-sm" onclick="printClientUnifiedStatement()">🖨️ طباعة</button>
         </div>
       </div>
 
       <div id="clientStatementMsg" class="msg"></div>
 
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>نوع العملية (سحب / إيداع)</th>
-              <th>المبلغ</th>
-              <th>البيان / الملاحظة</th>
-              <th>التاريخ</th>
-            </tr>
-          </thead>
-          <tbody id="clientTxTableBody"></tbody>
-        </table>
-      </div>
+      <div id="clientFlowStatementPanel" class="hidden" style="margin-top:12px;background:var(--bg);border:1px solid var(--accent);border-radius:12px;padding:14px;"></div>
     </div>
 
     <div class="card">
@@ -663,7 +636,7 @@
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  const APP_VERSION = "2026.12.09.18-CREDIT";
+  const APP_VERSION = "2026.12.09.20-CLIENT-BTN";
   const VERSION_KEY = "silverfort_ui_version";
   const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
 
@@ -1572,6 +1545,8 @@
     }
   };
 
+  let clientFlowOpen = false;
+
   function getClientStatementTransactions(client) {
     const allClientTxs = normalizeList(treasuryState.transactions).filter(
       tx => String(tx.clientId) === String(client.id)
@@ -1589,11 +1564,6 @@
       }
     });
 
-    const depEl = document.getElementById("stmtTotalDeposits");
-    const witEl = document.getElementById("stmtTotalWithdraws");
-    if (depEl) depEl.innerHTML = formatDualTotalsHtml(totalDep, totalDepTry, "+");
-    if (witEl) witEl.innerHTML = formatDualTotalsHtml(totalWit, totalWitTry, "-");
-
     const filterEl = document.getElementById("clientStatementFilter");
     const filterVal = filterEl ? filterEl.value : "all";
     const filtered = allClientTxs.filter(tx => {
@@ -1602,34 +1572,88 @@
       return true;
     });
 
-    const cntEl = document.getElementById("stmtTxCount");
-    if (cntEl) cntEl.textContent = String(filtered.length);
-
     return { allClientTxs, filtered, totalDep, totalDepTry, totalWit, totalWitTry, filterVal };
   }
 
+  window.toggleClientFlowStatement = function () {
+    clientFlowOpen = !clientFlowOpen;
+    const session = getSavedSession();
+    if (!session || session.role !== "client") return;
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
+    if (client) renderClientTransactions(client);
+  };
+
+  window.closeClientFlowStatement = function () {
+    clientFlowOpen = false;
+    const panel = document.getElementById("clientFlowStatementPanel");
+    const btn = document.getElementById("toggleClientFlowBtn");
+    if (panel) {
+      panel.innerHTML = "";
+      panel.classList.add("hidden");
+    }
+    if (btn) btn.textContent = "📄 كشف حساب حركات صادر ووارد";
+  };
+
   function renderClientTransactions(client) {
-    const tbody = document.getElementById("clientTxTableBody");
-    if (!tbody) return;
-    const { filtered } = getClientStatementTransactions(client);
-    if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">لا توجد عمليات سحب أو إيداع مسجلة ضمن هذا التصنيف</td></tr>';
+    const panel = document.getElementById("clientFlowStatementPanel");
+    const btn = document.getElementById("toggleClientFlowBtn");
+    if (!panel) return;
+    if (!clientFlowOpen) {
+      panel.innerHTML = "";
+      panel.classList.add("hidden");
+      if (btn) btn.textContent = "📄 كشف حساب حركات صادر ووارد";
       return;
     }
-    tbody.innerHTML = filtered.map((tx, idx) => {
-      const isDep = tx.type === "deposit";
-      const amt = Number(tx.amount || 0);
-      const label = amt === 0 ? "✓ مطابقة" : (isDep ? "↓ إيداع / وارد" : "↑ سحب / صادر");
-      return `
-        <tr>
-          <td>${idx + 1}</td>
-          <td class="${isDep ? "tx-in" : "tx-out"}">${label}</td>
-          <td class="${isDep ? "tx-in" : "tx-out"}">${amt === 0 ? "-" : (getCurrencyFlag(tx.currency) + " " + (isDep ? "+" : "-") + amt.toLocaleString("en-US") + " " + getCurrencySymbol(tx.currency))}</td>
-          <td>${tx.note || "-"}</td>
-          <td>${formatDate(tx.createdAt)}</td>
-        </tr>
-      `;
-    }).join("");
+    if (btn) btn.textContent = "🙈 إخفاء كشف الحساب";
+
+    const { filtered, totalDep, totalDepTry, totalWit, totalWitTry } = getClientStatementTransactions(client);
+
+    const rowsHtml = filtered.length
+      ? filtered.map((tx, idx) => {
+          const isDep = tx.type === "deposit";
+          const amt = Number(tx.amount || 0);
+          const flowText = resolvePartyFlowText(tx, client);
+          const kindLabel = amt === 0 ? "✓ مطابقة" : (isDep ? "↓ وارد" : "↑ صادر");
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td class="${isDep ? "tx-in" : "tx-out"}" style="font-weight:800;">${kindLabel} — ${flowText}</td>
+              <td class="${isDep ? "tx-in" : "tx-out"}">${amt === 0 ? "-" : (getCurrencyFlag(tx.currency) + " " + (isDep ? "+" : "-") + amt.toLocaleString("en-US") + " " + getCurrencySymbol(tx.currency))}</td>
+              <td>${tx.note || "-"}</td>
+              <td>${formatDate(tx.createdAt)}</td>
+            </tr>
+          `;
+        }).join("")
+      : '<tr><td colspan="5" style="color:var(--muted);text-align:center;">لا توجد حركات صادر أو وارد مسجلة ضمن هذا التصنيف</td></tr>';
+
+    panel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <div>
+          <strong style="color:var(--accent);font-size:1rem;">📄 كشف حساب حركات صادر ووارد: ${client.name || client.username}</strong>
+        </div>
+        <button type="button" class="secondary btn-sm" onclick="closeClientFlowStatement()">إغلاق</button>
+      </div>
+      <div style="font-size:0.86rem;font-weight:700;margin-bottom:10px;display:flex;gap:12px;flex-wrap:wrap;">
+        <span>الرصيد الحالي: <span style="color:#22c55e;">🇺🇸 ${Number(client.usd || 0).toLocaleString("en-US")} $</span> | <span style="color:var(--gold);">🇹🇷 ${Number(client.try || 0).toLocaleString("en-US")} ₺</span></span>
+        <span style="color:#22c55e;">إجمالي الوارد: 🇺🇸 +${totalDep.toLocaleString("en-US")} $ | 🇹🇷 +${totalDepTry.toLocaleString("en-US")} ₺</span>
+        <span style="color:#ef4444;">إجمالي الصادر: 🇺🇸 -${totalWit.toLocaleString("en-US")} $ | 🇹🇷 -${totalWitTry.toLocaleString("en-US")} ₺</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الحركة (صادر / وارد)</th>
+              <th>المبلغ</th>
+              <th>البيان</th>
+              <th>التاريخ</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+    panel.classList.remove("hidden");
   }
 
   window.copyClientUnifiedStatement = async function () {
