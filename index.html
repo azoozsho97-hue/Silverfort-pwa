@@ -663,7 +663,7 @@
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  const APP_VERSION = "2026.12.09.17-CLEAN";
+  const APP_VERSION = "2026.12.09.18-CREDIT";
   const VERSION_KEY = "silverfort_ui_version";
   const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
 
@@ -2179,14 +2179,19 @@
     const flag = getCurrencyFlag(currency);
     const sym = getCurrencySymbol(currency);
     const amtFormatted = Number(amount || 0).toLocaleString("en-US");
-    const remFormatted = Number(remainingBalance || 0).toLocaleString("en-US");
+    const numRem = Number(remainingBalance || 0);
+    const absRemFormatted = Math.abs(numRem).toLocaleString("en-US");
     const lines = [
       "*Silver Fort — إشعار اقتطاع*",
       "• العميل: " + (client.name || client.username),
-      "• المقتطع: *" + flag + " " + amtFormatted + " " + sym + "*",
-      "• المتبقي: *" + flag + " " + remFormatted + " " + sym + "*",
-      "• التاريخ: " + formatDate(timestamp)
+      "• المقتطع: *" + flag + " " + amtFormatted + " " + sym + "*"
     ];
+    if (numRem < 0) {
+      lines.push("• رصيدكم: *دائن عليكم (" + flag + " " + absRemFormatted + " " + sym + ")*");
+    } else {
+      lines.push("• المتبقي: *" + flag + " " + numRem.toLocaleString("en-US") + " " + sym + "*");
+    }
+    lines.push("• التاريخ: " + formatDate(timestamp));
     if (note) {
       lines.push("• البيان: " + note);
     }
