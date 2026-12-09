@@ -557,6 +557,17 @@
         <button class="secondary" onclick="downloadBackupJson()">تحميل نسخة احتياطية (JSON)</button>
       </div>
       <div id="adminTxMsg" class="msg"></div>
+      <div id="adminDeductionNoticeBox" class="hidden" style="margin-top:12px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:0.88rem;font-weight:700;color:var(--gold);">🧾 إشعار اقتطاع جاهز للعميل</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="gold btn-sm" id="copyDeductionNoticeBtn" onclick="copyLastDeductionNotice()">📋 إشعار الاقتطاع (نسخ)</button>
+            <button type="button" class="btn-whatsapp btn-sm" id="whatsappDeductionNoticeBtn" onclick="shareLastDeductionNoticeWhatsApp()">💬 إرسال واتساب</button>
+          </div>
+        </div>
+        <pre id="adminDeductionNoticeText" style="margin:8px 0 0;white-space:pre-wrap;font-size:0.84rem;color:#e2e8f0;background:rgba(19,28,49,0.75);padding:10px;border-radius:8px;border:1px solid var(--border);"></pre>
+        <div id="adminDeductionNoticeCopyMsg" class="msg"></div>
+      </div>
     </div>
 
     <div class="card">
@@ -2119,16 +2130,17 @@
     client[fieldKey] = type === "deposit" ? currentBal + amount : currentBal - amount;
     treasuryState.clients = clients;
 
+    const now = Date.now();
     const txs = normalizeList(treasuryState.transactions);
     txs.unshift({
-      id: "tx_" + Date.now(),
+      id: "tx_" + now,
       clientId: client.id,
       clientName: client.name || client.username,
       type: type,
       amount: amount,
       currency: currency,
       note: note,
-      createdAt: Date.now()
+      createdAt: now
     });
     treasuryState.transactions = txs;
 
@@ -2142,9 +2154,65 @@
         ? " (تنبيه: رصيد العميل الآن سالب / مديونية: " + getCurrencyFlag(currency) + " " + updatedBal.toLocaleString("en-US") + " " + getCurrencySymbol(currency) + ")"
         : "";
       showMsg("adminTxMsg", "تم تنفيذ التحويل وحفظه تلقائياً في السحابة ✓" + debtNote, true);
+      if (type === "withdraw") {
+        displayLastDeductionNotice(client, currency, amount, updatedBal, note, now);
+      }
     } catch (e) {
       showMsg("adminTxMsg", "تعذر إتمام الحفظ السحابي الآمن؛ يرجى المحاولة مرة أخرى.", false);
     }
+  };
+
+  let lastDeductionNoticeData = null;
+
+  function buildDeductionNoticeText(client, currency, amount, remainingBalance, note, timestamp) {
+    const flag = getCurrencyFlag(currency);
+    const sym = getCurrencySymbol(currency);
+    const amtFormatted = Number(amount || 0).toLocaleString("en-US");
+    const remFormatted = Number(remainingBalance || 0).toLocaleString("en-US");
+    const lines = [
+      "Silver Fort — إشعار اقتطاع من الحساب",
+      "العميل: " + (client.name || client.username),
+      "تم اقتطاع مبلغ: " + flag + " " + amtFormatted + " " + sym + " (" + currency + ") من حسابكم",
+      "التاريخ والساعة: " + formatDate(timestamp),
+      "المبلغ المتبقي في رصيدكم: " + flag + " " + remFormatted + " " + sym + " (" + currency + ")"
+    ];
+    if (note) {
+      lines.push("البيان: " + note);
+    }
+    return lines.join("
+");
+  }
+
+  function displayLastDeductionNotice(client, currency, amount, remainingBalance, note, timestamp) {
+    const text = buildDeductionNoticeText(client, currency, amount, remainingBalance, note, timestamp);
+    lastDeductionNoticeData = {
+      text: text,
+      phone: client.phone || ""
+    };
+    const box = document.getElementById("adminDeductionNoticeBox");
+    const pre = document.getElementById("adminDeductionNoticeText");
+    const copyMsg = document.getElementById("adminDeductionNoticeCopyMsg");
+    if (pre) pre.textContent = text;
+    if (copyMsg) {
+      copyMsg.textContent = "";
+      copyMsg.className = "msg";
+    }
+    if (box) box.classList.remove("hidden");
+  }
+
+  window.copyLastDeductionNotice = async function () {
+    if (!lastDeductionNoticeData || !lastDeductionNoticeData.text) return;
+    const ok = await copyTextSafe(lastDeductionNoticeData.text);
+    if (ok) {
+      showMsg("adminDeductionNoticeCopyMsg", "تم نسخ إشعار الاقتطاع مع التاريخ والوقت والرصيد المتبقي ✓", true);
+    } else {
+      showMsg("adminDeductionNoticeCopyMsg", "تعذر النسخ التلقائي؛ انسخ النص الظاهر يدوياً.", false);
+    }
+  };
+
+  window.shareLastDeductionNoticeWhatsApp = function () {
+    if (!lastDeductionNoticeData || !lastDeductionNoticeData.text) return;
+    openWhatsAppWithText(lastDeductionNoticeData.text, lastDeductionNoticeData.phone || "");
   };
 
   window.downloadBackupJson = function () {
