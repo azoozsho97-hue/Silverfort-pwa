@@ -663,7 +663,7 @@
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  const APP_VERSION = "2026.12.07.15-PRIVACY";
+  const APP_VERSION = "2026.12.09.16-STABLE";
   const VERSION_KEY = "silverfort_ui_version";
   const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
 
@@ -693,7 +693,15 @@
   let isCloudSynced = false;
   let isAuthReady = false;
   let authReadyResolve;
-  const authReadyPromise = new Promise((resolve) => { authReadyResolve = resolve; });
+  const authReadyPromise = new Promise((resolve) => {
+    authReadyResolve = resolve;
+    setTimeout(() => {
+      if (!isAuthReady) {
+        isAuthReady = true;
+        resolve();
+      }
+    }, 3500);
+  });
 
   let treasuryState = {
     orgName: FIXED_BRAND_NAME,
@@ -1097,7 +1105,10 @@
     try {
       if (manual) setStatus("جاري التحديث من السحابة...", false);
       if (!isAuthReady) await authReadyPromise;
-      const snap = await get(TREASURY_REF);
+      const snap = await Promise.race([
+        get(TREASURY_REF),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("sync_timeout")), 4500))
+      ]);
       if (snap.exists()) {
         applyRemoteSnapshot(snap.val());
       } else {
