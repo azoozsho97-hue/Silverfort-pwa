@@ -2190,8 +2190,7 @@
     if (note) {
       lines.push("البيان: " + note);
     }
-    return lines.join("
-");
+    return lines.join("\\n");
   }
 
   function displayLastDeductionNotice(client, currency, amount, remainingBalance, note, timestamp) {
