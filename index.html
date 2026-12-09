@@ -339,7 +339,24 @@
   <!-- لوحة تحكم العميل -->
   <div id="clientView" class="hidden">
     <div class="card">
-      <h2 id="clientWelcome">مرحباً</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <h2 id="clientWelcome" style="margin:0;">مرحباً</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="gold btn-sm" id="toggleMyInfoBtn" onclick="toggleClientMyInfoBox()">🪪 بياناتي (للتحويل)</button>
+        </div>
+      </div>
+      <div id="clientMyInfoBox" class="hidden" style="margin-bottom:12px;background:var(--bg);border:1px solid var(--gold);border-radius:12px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <strong style="color:var(--gold);font-size:0.9rem;">🪪 بيانات حسابك لإرسالها لمن يريد التحويل لك:</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="success btn-sm" onclick="copyClientMyInfo()">📋 نسخ بياناتي</button>
+            <button type="button" class="btn-whatsapp btn-sm" onclick="shareClientMyInfoWhatsApp()">💬 إرسال واتساب</button>
+            <button type="button" class="secondary btn-sm" onclick="toggleClientMyInfoBox(false)">إغلاق</button>
+          </div>
+        </div>
+        <pre id="clientMyInfoText" style="margin:0;white-space:pre-wrap;font-size:0.86rem;color:#f8fafc;background:rgba(19,28,49,0.85);padding:10px;border-radius:8px;border:1px solid var(--border);"></pre>
+        <div id="clientMyInfoCopyMsg" class="msg"></div>
+      </div>
       <div class="grid">
         <div class="stat-box">
           <div style="color:var(--muted);font-size:0.85rem;">الرصيد الحالي (🇺🇸 دولار / 🇹🇷 ليرة تركية)</div>
@@ -636,7 +653,7 @@
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  const APP_VERSION = "2026.12.09.20-CLIENT-BTN";
+  const APP_VERSION = "2026.12.09.21-MY-INFO-BTN";
   const VERSION_KEY = "silverfort_ui_version";
   const RELOAD_KEY = "silverfort_version_reloaded_" + APP_VERSION;
 
@@ -1708,6 +1725,60 @@
     }
     w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف حساب موحد</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:right}.summary{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px}</style></head><body><h2>Silver Fort — كشف حساب موحد (السحب والإيداع)</h2><div><strong>العميل:</strong> ${client.name || client.username} | <strong>الرصيد الحالي:</strong> 🇺🇸 ${Number(client.usd || 0).toLocaleString("en-US")} $ | 🇹🇷 ${Number(client.try || 0).toLocaleString("en-US")} ₺</div><div class="summary"><div><strong>إجمالي الإيداعات:</strong> 🇺🇸 +${totalDep.toLocaleString("en-US")} $ | 🇹🇷 +${totalDepTry.toLocaleString("en-US")} ₺</div><div><strong>إجمالي السحوبات:</strong> 🇺🇸 -${totalWit.toLocaleString("en-US")} $ | 🇹🇷 -${totalWitTry.toLocaleString("en-US")} ₺</div><div><strong>عدد العمليات:</strong> ${filtered.length}</div></div><table><thead><tr><th>#</th><th>النوع</th><th>المبلغ</th><th>البيان</th><th>التاريخ</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table><script>window.onload=function(){window.print();};<\/script></body></html>`);
     w.document.close();
+  };
+
+  function buildClientMyInfoShareText(client) {
+    const fullName = String(client.name || client.username || "").trim();
+    const userName = String(client.username || "").trim();
+    return [
+      "Silver Fort — بيانات الاستلام والتحويل",
+      "الاسم الكامل: " + fullName,
+      "اسم المستخدم (للتحويل): " + userName,
+      "ملاحظة: انسخ اسم المستخدم أو الاسم الكامل وضعه في خانة المستلم للتحويل."
+    ].join("\n");
+  }
+
+  window.toggleClientMyInfoBox = function (forceState) {
+    const box = document.getElementById("clientMyInfoBox");
+    const pre = document.getElementById("clientMyInfoText");
+    const msgEl = document.getElementById("clientMyInfoCopyMsg");
+    if (!box) return;
+    const willOpen = typeof forceState === "boolean" ? forceState : box.classList.contains("hidden");
+    if (!willOpen) {
+      box.classList.add("hidden");
+      return;
+    }
+    const session = getSavedSession();
+    if (!session || session.role !== "client") return;
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
+    if (!client) return;
+    if (pre) pre.textContent = buildClientMyInfoShareText(client);
+    if (msgEl) {
+      msgEl.textContent = "";
+      msgEl.className = "msg";
+    }
+    box.classList.remove("hidden");
+  };
+
+  window.copyClientMyInfo = async function () {
+    const session = getSavedSession();
+    if (!session || session.role !== "client") return;
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
+    if (!client) return;
+    const ok = await copyTextSafe(buildClientMyInfoShareText(client));
+    if (ok) {
+      showMsg("clientMyInfoCopyMsg", "تم نسخ بياناتك بنجاح؛ أرسلها للطرف الآخر ليحوّل لك مباشرة ✓", true);
+    } else {
+      showMsg("clientMyInfoCopyMsg", "تعذر النسخ التلقائي؛ انسخ النص الظاهر يدوياً.", false);
+    }
+  };
+
+  window.shareClientMyInfoWhatsApp = function () {
+    const session = getSavedSession();
+    if (!session || session.role !== "client") return;
+    const client = normalizeList(treasuryState.clients).find(c => String(c.id) === String(session.clientId));
+    if (!client) return;
+    openWhatsAppWithText(buildClientMyInfoShareText(client), "");
   };
 
   function renderActiveSession() {
