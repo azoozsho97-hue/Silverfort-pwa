@@ -2539,7 +2539,6 @@
 
     const newDeposits = clientDeposits.filter(tx => tx.id && !notified.has(String(tx.id)));
     if (!newDeposits.length) return;
-
     newDeposits.sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
     newDeposits.forEach(tx => {
       notified.add(String(tx.id));
@@ -2769,5 +2768,146 @@ if (document.readyState === "loading") {
       });
     }
   };
+})();
+</script>
+<script>
+(function () {
+  function sfEnsureQrDom() {
+    if (!document.getElementById("sfQrActionBar")) {
+      var bar = document.createElement("div");
+      bar.id = "sfQrActionBar";
+      bar.style.cssText = "display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px auto;max-width:480px;padding:0 10px;position:relative;z-index:9999;";
+      bar.innerHTML =
+        '<button id="sfBtnShowMyQr" type="button" style="padding:10px 14px;border-radius:10px;border:none;background:#0ea5e9;color:#fff;font-weight:bold;cursor:pointer;">باركود حسابي</button>' +
+        '<button id="sfBtnShowScanQr" type="button" style="padding:10px 14px;border-radius:10px;border:none;background:#10b981;color:#fff;font-weight:bold;cursor:pointer;">مسح باركود للإرسال</button>';
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+
+    if (!document.getElementById("sfMyQrModal")) {
+      var myM = document.createElement("div");
+      myM.id = "sfMyQrModal";
+      myM.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100000;align-items:center;justify-content:center;padding:16px;";
+      myM.innerHTML =
+        '<div style="background:#131c31;color:#f8fafc;border-radius:14px;padding:20px;max-width:340px;width:100%;text-align:center;position:relative;">' +
+        '<h3 style="margin:0 0 12px;">باركود حسابي</h3>' +
+        '<div id="sfMyQrBox" style="display:flex;justify-content:center;margin:12px auto;background:#fff;padding:10px;border-radius:10px;width:fit-content;"></div>' +
+        '<p id="sfMyQrText" style="font-size:13px;color:#94a3b8;word-break:break-all;margin:8px 0 14px;"></p>' +
+        '<button id="sfCloseMyQrBtn" type="button" style="padding:8px 18px;border-radius:8px;border:none;background:#ef4444;color:#fff;font-weight:bold;cursor:pointer;">إغلاق</button>' +
+        '</div>';
+      document.body.appendChild(myM);
+    }
+
+    if (!document.getElementById("sfScanQrModal")) {
+      var scM = document.createElement("div");
+      scM.id = "sfScanQrModal";
+      scM.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100000;align-items:center;justify-content:center;padding:16px;";
+      scM.innerHTML =
+        '<div style="background:#131c31;color:#f8fafc;border-radius:14px;padding:20px;max-width:360px;width:100%;text-align:center;position:relative;">' +
+        '<h3 style="margin:0 0 12px;">مسح باركود للإرسال</h3>' +
+        '<div id="sfQrReader" style="width:100%;min-height:220px;background:#0b1120;border-radius:10px;overflow:hidden;"></div>' +
+        '<p id="sfScanStatus" style="font-size:13px;color:#94a3b8;margin:10px 0 14px;">وجّه الكاميرا نحو رمز المستلم</p>' +
+        '<button id="sfCloseScanQrBtn" type="button" style="padding:8px 18px;border-radius:8px;border:none;background:#ef4444;color:#fff;font-weight:bold;cursor:pointer;">إغلاق</button>' +
+        '</div>';
+      document.body.appendChild(scM);
+    }
+  }
+
+  function sfGetUserCode() {
+    try {
+      if (typeof getSavedSession === "function") {
+        var s = getSavedSession();
+        if (s && (s.clientId || s.userId || s.id)) {
+          return "SF_PAY:" + String(s.clientId || s.userId || s.id);
+        }
+      }
+    } catch (e) {}
+    return "SF_PAY:SF-CLIENT";
+  }
+
+  function sfOpenMyQrDirect() {
+    sfEnsureQrDom();
+    var modal = document.getElementById("sfMyQrModal");
+    var box = document.getElementById("sfMyQrBox");
+    var txt = document.getElementById("sfMyQrText");
+    var payload = sfGetUserCode();
+    if (txt) txt.textContent = payload;
+    if (box) {
+      box.innerHTML = "";
+      if (typeof QRCode !== "undefined") {
+        new QRCode(box, { text: payload, width: 170, height: 170 });
+      } else {
+        box.textContent = payload;
+      }
+    }
+    if (modal) modal.style.setProperty("display", "flex", "important");
+  }
+
+  var sfScannerObj = null;
+  function sfStopScannerDirect() {
+    if (sfScannerObj && typeof sfScannerObj.stop === "function") {
+      sfScannerObj.stop().catch(function () {}).finally(function () {
+        try { sfScannerObj.clear(); } catch (e) {}
+        sfScannerObj = null;
+      });
+    }
+  }
+
+  function sfOpenScanQrDirect() {
+    sfEnsureQrDom();
+    var modal = document.getElementById("sfScanQrModal");
+    var status = document.getElementById("sfScanStatus");
+    if (modal) modal.style.setProperty("display", "flex", "important");
+    if (typeof Html5Qrcode !== "undefined") {
+      sfStopScannerDirect();
+      sfScannerObj = new Html5Qrcode("sfQrReader");
+      sfScannerObj.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 200, height: 200 } },
+        function (decodedText) {
+          sfStopScannerDirect();
+          if (modal) modal.style.setProperty("display", "none", "important");
+          var cleanId = String(decodedText).replace(/^SF_PAY:/i, "").trim();
+          var targetInput = document.querySelector('input[name*="recipient" i], input[id*="recipient" i], input[placeholder*="مستلم"], input[placeholder*="حساب"]');
+          if (targetInput) {
+            targetInput.value = cleanId;
+            targetInput.dispatchEvent(new Event("input", { bubbles: true }));
+            targetInput.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+          alert("تم قراءة المعرف: " + cleanId);
+        },
+        function () {}
+      ).catch(function () {
+        if (status) status.textContent = "تعذر تشغيل الكاميرا، تأكد من منح الإذن";
+      });
+    } else if (status) {
+      status.textContent = "مكتبة المسح غير محملة في الصفحة";
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t) return;
+    var label = (t.textContent || "").trim();
+    if (t.id === "sfBtnShowMyQr" || label.indexOf("باركود حسابي") !== -1) {
+      e.preventDefault();
+      sfOpenMyQrDirect();
+    } else if (t.id === "sfBtnShowScanQr" || label.indexOf("مسح باركود") !== -1) {
+      e.preventDefault();
+      sfOpenScanQrDirect();
+    } else if (t.id === "sfCloseMyQrBtn") {
+      var m1 = document.getElementById("sfMyQrModal");
+      if (m1) m1.style.setProperty("display", "none", "important");
+    } else if (t.id === "sfCloseScanQrBtn") {
+      sfStopScannerDirect();
+      var m2 = document.getElementById("sfScanQrModal");
+      if (m2) m2.style.setProperty("display", "none", "important");
+    }
+  }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", sfEnsureQrDom);
+  } else {
+    sfEnsureQrDom();
+  }
 })();
 </script>
