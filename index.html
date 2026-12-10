@@ -2815,11 +2815,53 @@ window.sfOpenMyQrModal = function () {
 
   function sfUserPayload() {
     try {
-      if (typeof getSavedSession === "function") {
-        var s = getSavedSession();
-        if (s && (s.clientId || s.userId || s.id)) {
-          return "SF_PAY:" + String(s.clientId || s.userId || s.id);
+      var candidates = [];
+
+      function pushVal(v) {
+        if (!v) return;
+        if (typeof v === "string" || typeof v === "number") {
+          var s = String(v).trim();
+          if (s && s !== "undefined" && s !== "null" && s !== "SF-CLIENT") {
+            candidates.push(s);
+          }
+        } else if (typeof v === "object") {
+          ["clientName", "fullName", "name", "username", "userName", "adminName", "accountName", "clientId", "userId", "accountId", "id", "phone"].forEach(function (k) {
+            if (v[k]) pushVal(v[k]);
+          });
         }
+      }
+
+      if (typeof getSavedSession === "function") {
+        pushVal(getSavedSession());
+      }
+      ["currentUser", "activeUser", "sfSession", "silverfortSession", "user", "session", "admin"].forEach(function (g) {
+        if (window[g]) pushVal(window[g]);
+      });
+
+      [window.localStorage, window.sessionStorage].forEach(function (store) {
+        if (!store) return;
+        for (var i = 0; i < store.length; i++) {
+          var key = store.key(i) || "";
+          if (/user|session|auth|client|account|admin|sf/i.test(key)) {
+            var raw = store.getItem(key);
+            if (!raw) continue;
+            try {
+              pushVal(JSON.parse(raw));
+            } catch (err) {
+              pushVal(raw);
+            }
+          }
+        }
+      });
+
+      var bodyText = (document.body && document.body.innerText) || "";
+      var adminMatch = bodyText.match(/الإدارة\s*:\s*([^\n\r]+)/);
+      if (adminMatch && adminMatch[1]) {
+        pushVal(adminMatch[1].replace(/تسجيل خروج/g, "").trim());
+      }
+
+      if (candidates.length > 0) {
+        return "SF_PAY:" + candidates[0];
       }
     } catch (e) {}
     return "SF_PAY:SF-CLIENT";
