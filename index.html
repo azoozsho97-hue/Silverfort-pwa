@@ -2649,33 +2649,145 @@ window.sfSubmitTransferConfirmation = function () {
     }
     return;
   }
-  window.sfCloseTransferConfirmModal();
-  if (window.firebase && firebase.database) {
-    var db = firebase.database();
-    var senderId = (window.currentUser && window.currentUser.uid) || window.activeUserId || (firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.uid);
-    if (!senderId) {
-      alert("تعذر تحديد حساب المرسل.");
+  
+<!-- Silver Fort QR & Camera Module (Clean & Lightweight) -->
+<script>
+(function () {
+  var sfQrInstance = null;
+  var sfScannerInstance = null;
+  var sfScannedTargetId = null;
+
+  function sfEnsureModals() {
+    if (!document.getElementById("sfMyQrModal")) {
+      var myModal = document.createElement("div");
+      myModal.id = "sfMyQrModal";
+      myModal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;align-items:center;justify-content:center;padding:16px;";
+      myModal.innerHTML =
+        '<div style="background:#131c31;color:#f8fafc;border:1px solid #263554;padding:20px;border-radius:14px;width:100%;max-width:340px;text-align:center;">' +
+          '<h3 style="margin-top:0;color:#fbbf24;">باركود الاستلام — Silver Fort</h3>' +
+          '<div id="sfQrCanvas" style="display:flex;justify-content:center;background:#ffffff;padding:12px;border-radius:10px;width:fit-content;margin:14px auto;"></div>' +
+          '<p id="sfQrAccountLabel" style="font-size:13px;color:#94a3b8;word-break:break-all;margin:8px 0 14px;"></p>' +
+          '<button type="button" onclick="sfCloseMyQrModal()" style="padding:9px 20px;border:none;background:#38bdf8;color:#0b1120;border-radius:8px;font-weight:700;cursor:pointer;">إغلاق</button>' +
+        '</div>';
+      document.body.appendChild(myModal);
+    }
+
+    if (!document.getElementById("sfScanQrModal")) {
+      var scanModal = document.createElement("div");
+      scanModal.id = "sfScanQrModal";
+      scanModal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;align-items:center;justify-content:center;padding:16px;";
+      scanModal.innerHTML =
+        '<div style="background:#131c31;color:#f8fafc;border:1px solid #263554;padding:20px;border-radius:14px;width:100%;max-width:360px;text-align:center;">' +
+          '<h3 style="margin-top:0;color:#38bdf8;">امسح باركود المستلم</h3>' +
+          '<div id="sfQrReader" style="width:100%;min-height:220px;margin:12px 0;border-radius:10px;overflow:hidden;background:#0b1120;"></div>' +
+          '<p id="sfScanStatus" style="font-size:13px;color:#94a3b8;margin:8px 0 12px;">جاري تجهيز الكاميرا...</p>' +
+          '<button type="button" onclick="sfCloseScanQrModal()" style="padding:9px 18px;border:1px solid #94a3b8;background:#0b1120;color:#f8fafc;border-radius:8px;cursor:pointer;">إغلاق الكاميرا</button>' +
+        '</div>';
+      document.body.appendChild(myModal || scanModal);
+      if (scanModal.parentNode !== document.body) {
+        document.body.appendChild(scanModal);
+      }
+    }
+  }
+
+  function sfGetCurrentUserId() {
+    try {
+      if (window.treasuryState && window.treasuryState.currentUser && window.treasuryState.currentUser.id) {
+        return String(window.treasuryState.currentUser.id);
+      }
+      if (typeof getSavedSession === "function") {
+        var s = getSavedSession();
+        if (s && (s.clientId || s.userId || s.username)) {
+          return String(s.clientId || s.userId || s.username);
+        }
+      }
+    } catch (e) {}
+    return "SF-CLIENT";
+  }
+
+  window.sfOpenMyQrModal = function () {
+    sfEnsureModals();
+    var modal = document.getElementById("sfMyQrModal");
+    var canvasEl = document.getElementById("sfQrCanvas");
+    var labelEl = document.getElementById("sfQrAccountLabel");
+    var userId = sfGetCurrentUserId();
+    var payload = "SF_PAY:" + userId;
+
+    if (canvasEl) canvasEl.innerHTML = "";
+    if (labelEl) labelEl.textContent = "المعرّف: " + userId;
+
+    if (typeof QRCode !== "undefined" && canvasEl) {
+      sfQrInstance = new QRCode(canvasEl, {
+        text: payload,
+        width: 180,
+        height: 180,
+        colorDark: "#0b1120",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    } else if (labelEl) {
+      labelEl.textContent = "تعذر تحميل مكتبة QR — الرمز: " + payload;
+    }
+
+    if (modal) modal.style.display = "flex";
+  };
+
+  window.sfCloseMyQrModal = function () {
+    var modal = document.getElementById("sfMyQrModal");
+    if (modal) modal.style.display = "none";
+  };
+
+  window.sfOpenScanQrModal = function () {
+    sfEnsureModals();
+    var modal = document.getElementById("sfScanQrModal");
+    var statusEl = document.getElementById("sfScanStatus");
+    if (modal) modal.style.display = "flex";
+    if (statusEl) statusEl.textContent = "وجّه الكاميرا نحو باركود المستلم...";
+
+    if (typeof Html5Qrcode === "undefined") {
+      if (statusEl) statusEl.textContent = "تعذر تحميل مكتبة الكاميرا. تأكد من الاتصال بالإنترنت.";
       return;
     }
-    var refId = db.ref("transfers").push().key;
-    var updates = {};
-    updates["transfers/" + refId] = {
-      id: refId,
-      senderId: senderId,
-      recipientId: window._sfTargetId,
-      currency: currencyVal,
-      amount: amountVal,
-      method: "QR_SCAN",
-      status: "completed",
-      createdAt: firebase.database.ServerValue.TIMESTAMP
-    };
-    db.ref().update(updates).then(function () {
-      alert("تم إرسال الحوالة بنجاح: " + amountVal + " " + currencyVal);
-    }).catch(function () {
-      alert("تعذر إتمام الحوالة في قاعدة البيانات.");
-    });
-  } else {
-    alert("قاعدة بيانات Firebase غير متصلة.");
-  }
-};
+
+    try {
+      sfScannerInstance = new Html5Qrcode("sfQrReader");
+      sfScannerInstance.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        function (decodedText) {
+          var clean = String(decodedText || "").trim();
+          var targetId = clean.indexOf("SF_PAY:") === 0 ? clean.slice(7).trim() : clean;
+          sfScannedTargetId = targetId;
+
+          var recipientInput = document.getElementById("transferRecipientManual");
+          if (recipientInput && targetId) {
+            recipientInput.value = targetId;
+            recipientInput.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+
+          if (statusEl) statusEl.textContent = "تم قراءة المعرّف: " + targetId;
+          window.sfCloseScanQrModal();
+        },
+        function () {}
+      ).catch(function () {
+        if (statusEl) statusEl.textContent = "تعذر تشغيل الكاميرا. اسمح بالصلاحية أو افتح الموقع عبر HTTPS.";
+      });
+    } catch (e) {
+      if (statusEl) statusEl.textContent = "حدث خطأ أثناء تشغيل الماسح.";
+    }
+  };
+
+  window.sfCloseScanQrModal = function () {
+    var modal = document.getElementById("sfScanQrModal");
+    if (modal) modal.style.display = "none";
+    if (sfScannerInstance) {
+      sfScannerInstance.stop().then(function () {
+        try { sfScannerInstance.clear(); } catch (e) {}
+        sfScannerInstance = null;
+      }).catch(function () {
+        sfScannerInstance = null;
+      });
+    }
+  };
+})();
 </script>
