@@ -2647,33 +2647,33 @@ function sfInjectQrButtons() {
   btnMy.textContent = "باركود حسابي";
   btnMy.style.cssText = "padding:10px 14px;border-radius:10px;border:none;background:#0ea5e9;color:#fff;font-weight:bold;cursor:pointer;";
   btnMy.addEventListener("click", function () {
-    try {
-      if (typeof window.sfOpenMyQrModal === "function") {
-        window.sfOpenMyQrModal();
-      } else {
-        alert("دالة باركود حسابي غير متوفرة");
-      }
-    } catch (err) {
-      alert("خطأ: " + err.message);
-    }
-  });
-
+  if (typeof window.sfOpenMyQrModal === "function") {
+    window.sfOpenMyQrModal();
+  }
+  var m = document.getElementById("sfMyQrModal");
+  if (m) {
+    m.style.setProperty("display", "flex", "important");
+    m.classList.add("show", "open", "active");
+  } else {
+    alert("لم يتم العثور على sfMyQrModal");
+  }
+});
   var btnScan = document.createElement("button");
   btnScan.type = "button";
   btnScan.textContent = "مسح باركود للإرسال";
   btnScan.style.cssText = "padding:10px 14px;border-radius:10px;border:none;background:#10b981;color:#fff;font-weight:bold;cursor:pointer;";
   btnScan.addEventListener("click", function () {
-    try {
-      if (typeof window.sfOpenScanQrModal === "function") {
-        window.sfOpenScanQrModal();
-      } else {
-        alert("دالة مسح الباركود غير متوفرة");
-      }
-    } catch (err) {
-      alert("خطأ: " + err.message);
-    }
-  });
-
+  if (typeof window.sfOpenScanQrModal === "function") {
+    window.sfOpenScanQrModal();
+  }
+  var s = document.getElementById("sfScanQrModal");
+  if (s) {
+    s.style.setProperty("display", "flex", "important");
+    s.classList.add("show", "open", "active");
+  } else {
+    alert("لم يتم العثور على sfScanQrModal");
+  }
+});
   bar.appendChild(btnMy);
   bar.appendChild(btnScan);
   document.body.insertBefore(bar, document.body.firstChild);
