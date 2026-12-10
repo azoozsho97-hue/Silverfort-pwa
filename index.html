@@ -2560,397 +2560,122 @@
   checkIncomingDepositsForActiveClient();
 })();
 <script>
-(function () {
-  const SF_PATHS = {
-    users: "users",
-    transfers: "transfers"
-  };
-
-  let sfHtml5QrScanner = null;
-  let sfPendingRecipient = null;
-
-  function sfGetCurrentAccountId() {
-    if (window.currentUser && window.currentUser.uid) return window.currentUser.uid;
-    if (window.activeUserId) return window.activeUserId;
-    if (window.firebase && firebase.auth && firebase.auth().currentUser) {
-      return firebase.auth().currentUser.uid;
-    }
-    const el = document.querySelector("[data-sf-account-id]");
-    return el ? el.getAttribute("data-sf-account-id") : null;
+window.sfOpenMyQrModal = function () {
+  var uid = (window.currentUser && window.currentUser.uid) || window.activeUserId || (window.firebase && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.uid) || "";
+  var modal = document.getElementById("sfMyQrModal");
+  var box = document.getElementById("sfQrCanvas");
+  var label = document.getElementById("sfQrAccountLabel");
+  if (!modal || !box) {
+    alert("نافذة الباركود غير موجودة في الصفحة");
+    return;
   }
-
-  function sfBuildQrPayload(accountId) {
-    return "SF_PAY:" + String(accountId).trim();
-  }
-
-  function sfParseQrPayload(rawText) {
-    const text = String(rawText || "").trim();
-    if (!text.startsWith("SF_PAY:")) return null;
-    const recipientId = text.slice("SF_PAY:".length).trim();
-    return recipientId ? { recipientId } : null;
-  }
-
-  function extractCurrencyBalance(userObj, currency) {
-    if (!userObj || typeof userObj !== "object") return 0;
-    const upper = String(currency).toUpperCase();
-    const lower = upper.toLowerCase();
-
-    if (userObj.balances && userObj.balances[upper] !== undefined) {
-      return Number(userObj.balances[upper]) || 0;
-    }
-    if (userObj[`balance_${upper}`] !== undefined) {
-      return Number(userObj[`balance_${upper}`]) || 0;
-    }
-    if (userObj[`${lower}Balance`] !== undefined) {
-      return Number(userObj[`${lower}Balance`]) || 0;
-    }
-    if (userObj[upper] !== undefined) {
-      return Number(userObj[upper]) || 0;
-    }
-    return 0;
-  }
-
-  function resolveBalanceFieldKey(userObj, currency) {
-    const upper = String(currency).toUpperCase();
-    const lower = upper.toLowerCase();
-
-    if (userObj && userObj.balances && typeof userObj.balances === "object") {
-      return `balances/${upper}`;
-    }
-    if (userObj && userObj[`balance_${upper}`] !== undefined) {
-      return `balance_${upper}`;
-    }
-    if (userObj && userObj[`${lower}Balance`] !== undefined) {
-      return `${lower}Balance`;
-    }
-    if (userObj && userObj[upper] !== undefined) {
-      return upper;
-    }
-    return `balances/${upper}`;
-  }
-
-  window.sfOpenMyQrModal = function () {
-    const accountId = sfGetCurrentAccountId();
-    if (!accountId) {
-      alert("تعذر تحديد حساب العميل الحالي.");
-      return;
-    }
-
-    const payload = sfBuildQrPayload(accountId);
-    const modal = document.getElementById("sfMyQrModal");
-    const box = document.getElementById("sfQrCanvas");
-    const label = document.getElementById("sfQrAccountLabel");
-
-    box.innerHTML = "";
+  box.innerHTML = "";
+  if (typeof QRCode !== "undefined") {
     new QRCode(box, {
-      text: payload,
+      text: "SF_PAY:" + (uid || "GUEST"),
       width: 200,
       height: 200
     });
+  } else {
+    box.textContent = "SF_PAY:" + (uid || "GUEST");
+  }
+  if (label) label.textContent = "الحساب: " + (uid || "غير محدد");
+  modal.style.display = "flex";
+};
 
-    label.textContent = "الحساب: " + accountId;
-    modal.style.display = "flex";
-  };
+window.sfCloseMyQrModal = function () {
+  var modal = document.getElementById("sfMyQrModal");
+  if (modal) modal.style.display = "none";
+};
 
-  window.sfCloseMyQrModal = function () {
-    document.getElementById("sfMyQrModal").style.display = "none";
-  };
+window.sfOpenScanQrModal = function () {
+  var modal = document.getElementById("sfScanQrModal");
+  var status = document.getElementById("sfScanStatus");
+  if (!modal) {
+    alert("نافذة المسح غير موجودة في الصفحة");
+    return;
+  }
+  modal.style.display = "flex";
+  if (status) status.textContent = "جاري تشغيل الكاميرا...";
+  if (typeof Html5Qrcode === "undefined") {
+    if (status) status.textContent = "مكتبة الكاميرا لم تُحمّل بعد. تحقق من الاتصال بالإنترنت.";
+    return;
+  }
+  if (!window._sfScanner) {
+    window._sfScanner = new Html5Qrcode("sfQrReader");
+  }
+  window._sfScanner.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: { width: 220, height: 220 } },
+    function (decodedText) {
+      if (status) status.textContent = "تمت القراءة: " + decodedText;
+      window.sfCloseScanQrModal();
+      var cleanId = String(decodedText || "").replace(/^SF_PAY:/i, "").trim();
+      var nameEl = document.getElementById("sfConfirmRecipientName");
+      var idEl = document.getElementById("sfConfirmRecipientId");
+      var confirmModal = document.getElementById("sfTransferConfirmModal");
+      if (nameEl) nameEl.textContent = cleanId;
+      if (idEl) idEl.textContent = cleanId;
+      window._sfTargetId = cleanId;
+      if (confirmModal) confirmModal.style.display = "flex";
+    },
+    function () {}
+  ).catch(function () {
+    if (status) status.textContent = "تعذر فتح الكاميرا. اسمح بصلاحية الكاميرا للمتصفح.";
+  });
+};
 
-  window.sfOpenScanQrModal = function () {
-    const modal = document.getElementById("sfScanQrModal");
-    const status = document.getElementById("sfScanStatus");
-    modal.style.display = "flex";
-    status.textContent = "جاري تشغيل الكاميرا...";
+window.sfCloseScanQrModal = function () {
+  var modal = document.getElementById("sfScanQrModal");
+  if (modal) modal.style.display = "none";
+  if (window._sfScanner && window._sfScanner.isScanning) {
+    window._sfScanner.stop().catch(function () {});
+  }
+};
 
-    if (!sfHtml5QrScanner) {
-      sfHtml5QrScanner = new Html5Qrcode("sfQrReader");
+window.sfCloseTransferConfirmModal = function () {
+  var modal = document.getElementById("sfTransferConfirmModal");
+  if (modal) modal.style.display = "none";
+};
+
+window.sfSubmitTransferConfirmation = function () {
+  var amountVal = parseFloat((document.getElementById("sfConfirmAmount") || {}).value || "");
+  var currencyVal = ((document.getElementById("sfConfirmCurrency") || {}).value || "USD");
+  var errEl = document.getElementById("sfConfirmError");
+  if (!window._sfTargetId || isNaN(amountVal) || amountVal <= 0) {
+    if (errEl) {
+      errEl.textContent = "أدخل مبلغاً صحيحاً أكبر من الصفر.";
+      errEl.style.display = "block";
     }
-
-    sfHtml5QrScanner.start(
-      { facingMode: "environment" },
-      { fps: 10, qrbox: { width: 220, height: 220 } },
-      async function (decodedText) {
-        const parsed = sfParseQrPayload(decodedText);
-        if (!parsed) {
-          status.textContent = "الباركود لا يخص محفظة Silver Fort.";
-          return;
-        }
-
-        status.textContent = "تم التقاط الحساب: " + parsed.recipientId;
-        await window.sfCloseScanQrModal();
-
-        const recipientInput = document.querySelector("[data-sf-recipient-input]");
-        if (recipientInput) {
-          recipientInput.value = parsed.recipientId;
-          recipientInput.dispatchEvent(new Event("change", { bubbles: true }));
-        }
-
-        if (typeof window.onSfQrScanned === "function") {
-          window.onSfQrScanned(parsed.recipientId);
-        }
-      },
-      function () {}
-    ).catch(function () {
-      status.textContent = "تعذر الوصول للكاميرا. تأكد من صلاحية الكاميرا وفتح الموقع عبر HTTPS.";
-    });
-  };
-
-  window.sfCloseScanQrModal = async function () {
-    const modal = document.getElementById("sfScanQrModal");
-    modal.style.display = "none";
-    if (sfHtml5QrScanner && sfHtml5QrScanner.isScanning) {
-      try {
-        await sfHtml5QrScanner.stop();
-      } catch (e) {}
-    }
-  };
-
-  window.onSfQrScanned = async function (recipientId) {
-    const cleanId = String(recipientId || "").trim();
-    if (!cleanId) return;
-
-    try {
-      let rawData = null;
-
-      if (window.firebase && typeof window.firebase.database === "function") {
-        const snapshot = await window.firebase
-          .database()
-          .ref(`${SF_PATHS.users}/${cleanId}`)
-          .once("value");
-        rawData = snapshot.exists() ? snapshot.val() : null;
-      } else if (
-        window.sfDb &&
-        typeof window.sfDbRef === "function" &&
-        typeof window.sfDbGet === "function"
-      ) {
-        const snapshot = await window.sfDbGet(
-          window.sfDbRef(window.sfDb, `${SF_PATHS.users}/${cleanId}`)
-        );
-        rawData = snapshot.exists() ? snapshot.val() : null;
-      } else {
-        alert("قاعدة بيانات Firebase غير مهيأة في التطبيق.");
-        return;
-      }
-
-      if (!rawData) {
-        alert("لم يتم العثور على حساب مستلم بهذا المعرّف: " + cleanId);
-        return;
-      }
-
-      const displayName =
-        rawData.name ||
-        rawData.fullName ||
-        rawData.displayName ||
-        rawData.username ||
-        cleanId;
-
-      const recipientData = {
-        recipientId: cleanId,
-        displayName: displayName,
-        phone: rawData.phone || rawData.mobile || "",
-        raw: rawData
-      };
-
-      const nameEl = document.querySelector("[data-sf-recipient-name]");
-      if (nameEl) {
-        if ("value" in nameEl) nameEl.value = recipientData.displayName;
-        else nameEl.textContent = recipientData.displayName;
-      }
-
-      const idEl = document.querySelector("[data-sf-recipient-id]");
-      if (idEl) {
-        if ("value" in idEl) idEl.value = recipientData.recipientId;
-        else idEl.textContent = recipientData.recipientId;
-      }
-
-      if (typeof window.onSfRecipientLoaded === "function") {
-        window.onSfRecipientLoaded(recipientData);
-      }
-    } catch (err) {
-      alert("تعذر جلب بيانات المستلم من قاعدة البيانات.");
-    }
-  };
-
-  window.sfCloseTransferConfirmModal = function () {
-    const modal = document.getElementById("sfTransferConfirmModal");
-    const errorEl = document.getElementById("sfConfirmError");
-    if (modal) modal.style.display = "none";
-    if (errorEl) {
-      errorEl.style.display = "none";
-      errorEl.textContent = "";
-    }
-    sfPendingRecipient = null;
-  };
-
-  window.onSfRecipientLoaded = function (recipientData) {
-    if (!recipientData || !recipientData.recipientId) return;
-
-    sfPendingRecipient = recipientData;
-
-    const modal = document.getElementById("sfTransferConfirmModal");
-    const nameEl = document.getElementById("sfConfirmRecipientName");
-    const idEl = document.getElementById("sfConfirmRecipientId");
-    const amountEl = document.getElementById("sfConfirmAmount");
-    const currencyEl = document.getElementById("sfConfirmCurrency");
-    const errorEl = document.getElementById("sfConfirmError");
-
-    if (nameEl) nameEl.textContent = recipientData.displayName || recipientData.recipientId;
-    if (idEl) idEl.textContent = recipientData.recipientId;
-    if (amountEl) amountEl.value = "";
-    if (currencyEl) currencyEl.value = "USD";
-    if (errorEl) {
-      errorEl.style.display = "none";
-      errorEl.textContent = "";
-    }
-    if (modal) modal.style.display = "flex";
-  };
-
-  window.sfSubmitTransferConfirmation = function () {
-    const amountEl = document.getElementById("sfConfirmAmount");
-    const currencyEl = document.getElementById("sfConfirmCurrency");
-    const errorEl = document.getElementById("sfConfirmError");
-
-    const amount = parseFloat(amountEl ? amountEl.value : "");
-    const currency = currencyEl ? currencyEl.value : "USD";
-
-    if (!sfPendingRecipient || !sfPendingRecipient.recipientId) {
-      if (errorEl) {
-        errorEl.textContent = "بيانات المستلم غير متوفرة.";
-        errorEl.style.display = "block";
-      }
+    return;
+  }
+  window.sfCloseTransferConfirmModal();
+  if (window.firebase && firebase.database) {
+    var db = firebase.database();
+    var senderId = (window.currentUser && window.currentUser.uid) || window.activeUserId || (firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.uid);
+    if (!senderId) {
+      alert("تعذر تحديد حساب المرسل.");
       return;
     }
-
-    if (isNaN(amount) || amount <= 0) {
-      if (errorEl) {
-        errorEl.textContent = "يرجى إدخال مبلغ صحيح أكبر من الصفر.";
-        errorEl.style.display = "block";
-      }
-      return;
-    }
-
-    const payload = {
-      recipientId: sfPendingRecipient.recipientId,
-      recipientName: sfPendingRecipient.displayName || sfPendingRecipient.recipientId,
-      currency: currency,
-      amount: amount,
-      recipientRaw: sfPendingRecipient.raw || null
+    var refId = db.ref("transfers").push().key;
+    var updates = {};
+    updates["transfers/" + refId] = {
+      id: refId,
+      senderId: senderId,
+      recipientId: window._sfTargetId,
+      currency: currencyVal,
+      amount: amountVal,
+      method: "QR_SCAN",
+      status: "completed",
+      createdAt: firebase.database.ServerValue.TIMESTAMP
     };
-
-    window.sfCloseTransferConfirmModal();
-
-    if (typeof window.onSfTransferConfirmed === "function") {
-      window.onSfTransferConfirmed(payload);
-    }
-  };
-
-  window.onSfTransferConfirmed = async function (payload) {
-    try {
-      if (!window.firebase || typeof window.firebase.database !== "function") {
-        alert("تعذر الاتصال بقاعدة بيانات Firebase.");
-        return;
-      }
-
-      const senderId = sfGetCurrentAccountId();
-      if (!senderId) {
-        alert("تعذر تحديد حساب المرسل الحالي.");
-        return;
-      }
-
-      const recipientId = String(payload.recipientId || "").trim();
-      const currency = String(payload.currency || "USD").toUpperCase();
-      const amount = Number(payload.amount);
-
-      if (!recipientId || recipientId === senderId) {
-        alert("لا يمكن إرسال حوالة إلى نفس الحساب.");
-        return;
-      }
-
-      if (isNaN(amount) || amount <= 0) {
-        alert("المبلغ غير صالح.");
-        return;
-      }
-
-      const db = window.firebase.database();
-      const senderRef = db.ref(`${SF_PATHS.users}/${senderId}`);
-      const recipientRef = db.ref(`${SF_PATHS.users}/${recipientId}`);
-
-      const [senderSnap, recipientSnap] = await Promise.all([
-        senderRef.once("value"),
-        recipientRef.once("value")
-      ]);
-
-      if (!senderSnap.exists()) {
-        alert("حساب المرسل غير موجود في قاعدة البيانات.");
-        return;
-      }
-      if (!recipientSnap.exists()) {
-        alert("حساب المستلم غير موجود في قاعدة البيانات.");
-        return;
-      }
-
-      const senderData = senderSnap.val();
-      const recipientData = recipientSnap.val();
-
-      const senderBalance = extractCurrencyBalance(senderData, currency);
-      if (senderBalance < amount) {
-        alert(
-          `الرصيد غير كافٍ لإتمام الحوالة.\nرصيدك الحالي (${currency}): ${senderBalance.toFixed(2)}`
-        );
-        return;
-      }
-
-      const recipientBalance = extractCurrencyBalance(recipientData, currency);
-      const newSenderBalance = Number((senderBalance - amount).toFixed(2));
-      const newRecipientBalance = Number((recipientBalance + amount).toFixed(2));
-
-      const senderBalanceKey = resolveBalanceFieldKey(senderData, currency);
-      const recipientBalanceKey = resolveBalanceFieldKey(recipientData, currency);
-
-      const newTransferRef = db.ref(SF_PATHS.transfers).push();
-      const transferId = newTransferRef.key;
-
-      const senderName =
-        senderData.name || senderData.fullName || senderData.displayName || senderId;
-      const recipientName =
-        payload.recipientName ||
-        recipientData.name ||
-        recipientData.fullName ||
-        recipientData.displayName ||
-        recipientId;
-
-      const transferRecord = {
-        id: transferId,
-        senderId: senderId,
-        senderName: senderName,
-        recipientId: recipientId,
-        recipientName: recipientName,
-        currency: currency,
-        amount: amount,
-        method: "QR_SCAN",
-        status: "completed",
-        createdAt: firebase.database.ServerValue.TIMESTAMP
-      };
-
-      const updates = {};
-      updates[`${SF_PATHS.users}/${senderId}/${senderBalanceKey}`] = newSenderBalance;
-      updates[`${SF_PATHS.users}/${recipientId}/${recipientBalanceKey}`] = newRecipientBalance;
-      updates[`${SF_PATHS.transfers}/${transferId}`] = transferRecord;
-
-      await db.ref().update(updates);
-
-      if (typeof window.onSfTransferCompleted === "function") {
-        window.onSfTransferCompleted(transferRecord);
-      }
-
-      alert(
-        `تم إرسال الحوالة بنجاح!\nالمستلم: ${recipientName}\nالمبلغ: ${amount.toFixed(2)} ${currency}`
-      );
-    } catch (error) {
-      alert("حدث خطأ أثناء تنفيذ الحوالة. تأكد من صلاحيات قواعد Firebase.");
-    }
-  };
-})();
+    db.ref().update(updates).then(function () {
+      alert("تم إرسال الحوالة بنجاح: " + amountVal + " " + currencyVal);
+    }).catch(function () {
+      alert("تعذر إتمام الحوالة في قاعدة البيانات.");
+    });
+  } else {
+    alert("قاعدة بيانات Firebase غير متصلة.");
+  }
+};
 </script>
-</body>
-</html>
