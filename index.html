@@ -2636,6 +2636,21 @@ window.sfOpenMyQrModal = function () {
     } catch (e) {}
     return "SF-CLIENT";
   }
+function sfInjectQrButtons() {
+  if (document.getElementById("sfQrActionBar")) return;
+  var bar = document.createElement("div");
+  bar.id = "sfQrActionBar";
+  bar.style.cssText = "display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px auto;max-width:480px;padding:0 10px;";
+  bar.innerHTML =
+    '<button type="button" onclick="if(window.sfOpenMyQrModal)window.sfOpenMyQrModal()" style="padding:10px 14px;border-radius:10px;border:none;background:#0ea5e9;color:#fff;font-weight:bold;cursor:pointer;">باركود حسابي</button>' +
+    '<button type="button" onclick="if(window.sfOpenScanQrModal)window.sfOpenScanQrModal()" style="padding:10px 14px;border-radius:10px;border:none;background:#10b981;color:#fff;font-weight:bold;cursor:pointer;">مسح باركود للإرسال</button>';
+  document.body.insertBefore(bar, document.body.firstChild);
+}
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", sfInjectQrButtons);
+} else {
+  sfInjectQrButtons();
+}
 
   window.sfOpenMyQrModal = function () {
     sfEnsureModals();
